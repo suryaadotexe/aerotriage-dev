@@ -108,6 +108,8 @@ class MediaRecord(BaseModel):
     preserved_original_path: str = Field(..., min_length=1)
     media_type: Literal["image", "video_frame", "video"] = "image"
     source_video_path: str | None = None
+    frame_timestamp_seconds: float | None = Field(default=None, ge=0.0)
+    capture_timestamp: datetime | None = None
     capture_phase: Literal["before", "after"] = "after"
     origin: DataOrigin = DataOrigin.UPLOADED
     created_at: datetime = Field(default_factory=_utc_now)
@@ -123,16 +125,28 @@ class ImageQualityAssessment(BaseModel):
     issues: list[QualityIssue] = Field(default_factory=list)
     blur_score: float = Field(..., ge=0.0)
     haze_score: float = Field(..., ge=0.0, le=1.0)
-    width: int = Field(..., gt=0)
-    height: int = Field(..., gt=0)
+    width: int = Field(..., ge=0)
+    height: int = Field(..., ge=0)
     brightness_score: float = Field(..., ge=0.0, le=255.0)
+    contrast_score: float | None = Field(default=None, ge=0.0)
     obstruction_score: float = Field(..., ge=0.0, le=1.0)
     requires_human_review: bool | None = None
+    unusable_reason: str | None = None
     preserved_original_path: str = Field(..., min_length=1)
     notes: str = ""
 
     @model_validator(mode="after")
     def enforce_review_for_non_analysable(self) -> "ImageQualityAssessment":
+        if self.width == 0 or self.height == 0:
+            if self.status != QualityStatus.UNUSABLE:
+                raise ValueError(
+                    "Images with zero or unreadable dimensions must be classified as 'unusable'."
+                )
+            if not self.unusable_reason or not self.unusable_reason.strip():
+                raise ValueError(
+                    "Unreadable or zero-dimension images must record unusable_reason."
+                )
+
         if self.status == QualityStatus.UNUSABLE:
             if self.requires_human_review is False:
                 raise ValueError(
@@ -180,11 +194,14 @@ class BuildingDamageObservation(BaseModel):
     model_config = ConfigDict(extra="forbid")
 
     observed: bool
+    observation_status: Literal["observed", "not_observed", "uncertain"] | None = None
     severity: DamageSeverityLevel
     confidence: float = Field(..., ge=0.0, le=1.0)
+    confidence_is_calibrated: Literal[False] = False
     affected_count_estimate: int | None = Field(default=None, ge=0)
     indicators: list[str] = Field(default_factory=list)
     explanation: str = Field(..., min_length=1)
+    uncertainty_notes: str = ""
 
 
 class RoadDamageObservation(BaseModel):
@@ -193,11 +210,14 @@ class RoadDamageObservation(BaseModel):
     model_config = ConfigDict(extra="forbid")
 
     observed: bool
+    observation_status: Literal["observed", "not_observed", "uncertain"] | None = None
     severity: DamageSeverityLevel
     confidence: float = Field(..., ge=0.0, le=1.0)
+    confidence_is_calibrated: Literal[False] = False
     blocked_or_impassable: bool = False
     indicators: list[str] = Field(default_factory=list)
     explanation: str = Field(..., min_length=1)
+    uncertainty_notes: str = ""
 
 
 class ImageDamageAssessment(BaseModel):
@@ -213,8 +233,12 @@ class ImageDamageAssessment(BaseModel):
     road_damage: RoadDamageObservation | None = None
     detections: list[BoundingBoxDetection] = Field(default_factory=list)
     model_name: str | None = None
+    assessment_status: Literal["completed", "skipped_unusable", "failed"] = "completed"
     assessment_skipped_reason: str | None = None
     human_review_required: bool = False
+    has_model_conflict: bool = False
+    limitations: str = ""
+    evidence_summary: str = ""
     error_message: str | None = None
     created_at: datetime = Field(default_factory=_utc_now)
 
@@ -234,12 +258,41 @@ class ImageDamageAssessment(BaseModel):
                 raise ValueError(
                     "Unusable images must record assessment_skipped_reason."
                 )
+            if self.assessment_status == "completed":
+                self.assessment_status = "skipped_unusable"
         elif self.quality.status == QualityStatus.UNCERTAIN:
             if not self.human_review_required:
                 raise ValueError(
                     "Uncertain images must set human_review_required=True."
                 )
+        if self.assessment_status == "failed":
+            if self.building_damage is not None or self.road_damage is not None:
+                raise ValueError(
+                    "Failed assessments must not carry fabricated building or road damage observations."
+                )
+            if not self.human_review_required:
+                raise ValueError("Failed assessments must set human_review_required=True.")
+            if not self.error_message or not self.error_message.strip():
+                raise ValueError("Failed assessments must record error_message.")
         return self
+
+
+class ScoreExplanation(BaseModel):
+    """Structured transparent breakdown for damage severity and relief priority scores."""
+
+    model_config = ConfigDict(extra="forbid")
+
+    score_kind: Literal["damage_severity", "relief_priority"]
+    component_values: dict[str, float | None] = Field(default_factory=dict)
+    component_weights: dict[str, float] = Field(default_factory=dict)
+    weighted_contributions: dict[str, float] = Field(default_factory=dict)
+    evidence_counts: dict[str, int] = Field(default_factory=dict)
+    quality_counts: dict[str, int] = Field(default_factory=dict)
+    human_review_counts: dict[str, int] = Field(default_factory=dict)
+    missing_or_excluded_evidence: list[str] = Field(default_factory=list)
+    final_score: float | None = Field(default=None, ge=0.0, le=100.0)
+    priority_tier: ReliefPriorityTier | None = None
+    plain_language_explanation: str = Field(..., min_length=1)
 
 
 class DamageSeverityScore(BaseModel):
@@ -254,6 +307,7 @@ class DamageSeverityScore(BaseModel):
     uncertain_image_count: int = Field(default=0, ge=0)
     unusable_image_count: int = Field(default=0, ge=0)
     explanation: str = Field(..., min_length=1)
+    structured_explanation: ScoreExplanation | None = None
 
     @model_validator(mode="after")
     def validate_insufficient_imagery(self) -> "DamageSeverityScore":
@@ -275,9 +329,11 @@ class ReliefPriorityScore(BaseModel):
     weights_used: dict[str, float] = Field(default_factory=dict)
     is_scientifically_validated: Literal[False] = False
     disclaimer: str = (
-        "Configurable heuristic weights only; not scientifically validated."
+        "Prototype decision-support heuristic only; configurable weights are not "
+        "scientifically validated and must not replace authorised disaster-management decisions."
     )
     explanation: str = Field(..., min_length=1)
+    structured_explanation: ScoreExplanation | None = None
 
     @model_validator(mode="after")
     def validate_priority_and_mvp_weights(self) -> "ReliefPriorityScore":
