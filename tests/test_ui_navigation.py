@@ -13,14 +13,15 @@ APP_PATH = str(Path(__file__).resolve().parent.parent / "app.py")
 
 
 def _configure_isolated_env(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    monkeypatch.setenv("AEROTRIAGE_ENV_FILE", str(tmp_path / "missing.env"))
     monkeypatch.setenv("AEROTRIAGE_DB_PATH", str(tmp_path / "ui_nav.db"))
     monkeypatch.setenv("AEROTRIAGE_UPLOADS_DIR", str(tmp_path / "uploads"))
     monkeypatch.setenv("AEROTRIAGE_FRAMES_DIR", str(tmp_path / "uploads" / "frames"))
-    monkeypatch.delenv("GEMINI_API_KEY", raising=False)
-    monkeypatch.delenv("GEMINI_MODEL", raising=False)
-    monkeypatch.delenv("ROBOFLOW_API_KEY", raising=False)
-    monkeypatch.delenv("ROBOFLOW_MODEL_ID", raising=False)
-    monkeypatch.delenv("ROBOFLOW_VERIFIED_CLASSES", raising=False)
+    monkeypatch.setenv("GEMINI_API_KEY", "")
+    monkeypatch.setenv("GEMINI_MODEL", "")
+    monkeypatch.setenv("ROBOFLOW_API_KEY", "")
+    monkeypatch.setenv("ROBOFLOW_MODEL_ID", "")
+    monkeypatch.setenv("ROBOFLOW_VERIFIED_CLASSES", "")
 
 
 def test_app_starts_without_credentials_and_shows_empty_state(

@@ -112,10 +112,11 @@ def test_upload_page_location_creation_and_simulated_protection(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
     db_file = tmp_path / "ui_upload.db"
+    monkeypatch.setenv("AEROTRIAGE_ENV_FILE", str(tmp_path / "missing.env"))
     monkeypatch.setenv("AEROTRIAGE_DB_PATH", str(db_file))
     monkeypatch.setenv("AEROTRIAGE_UPLOADS_DIR", str(tmp_path / "uploads"))
-    monkeypatch.delenv("GEMINI_API_KEY", raising=False)
-    monkeypatch.delenv("GEMINI_MODEL", raising=False)
+    monkeypatch.setenv("GEMINI_API_KEY", "")
+    monkeypatch.setenv("GEMINI_MODEL", "")
 
     init_database(db_file)
     seed_simulated_sample_data(db_file)

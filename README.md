@@ -195,11 +195,30 @@ Implemented in the `ai/` package (`ai/prompts.py`, `ai/gemini_client.py`, `ai/ro
 
 ### Gemini Setup & Configuration
 
-Set `GEMINI_API_KEY` and `GEMINI_MODEL` in `.env` (see `.env.example`; never commit `.env` or hardcode secrets). `GEMINI_MODEL` must be an API-accessible Gemini model identifier for your account/quota. Availability of a model name in Google AI Studio does not guarantee API identifier access.
+1. **Create an API key:** Open Google AI Studio (`https://aistudio.google.com/`), create a Gemini API key, and keep it private. Never commit `.env` or share keys in logs/prompts.
+2. **Create your local `.env`:**
+   ```bash
+   cp .env.example .env
+   ```
+3. **Configure `GEMINI_API_KEY` and an API-verified `GEMINI_MODEL`:**
+   Availability of a model name in the AI Studio playground does not automatically guarantee your API tier/account has access to that exact identifier. Official multimodal Gemini API model IDs documented at `https://ai.google.dev/gemini-api/docs/models` that support image inputs and structured JSON outputs via `google-genai` include:
+   - `gemini-3.8-flash` (fast general/agentic multimodal)
+   - `gemini-4-hydrogen` (general-purpose multimodal)
+   - `gemini-4-argon` / `gemini-4-carbon` / `gemini-4-neon` (higher-reasoning models)
+   - `gemini-3.5-flash-lite` (low-cost, high-volume)
+   Set `GEMINI_MODEL` in `.env` to the model ID enabled on your API account (plus optional `GEMINI_TIMEOUT_SECONDS=30.0`, `GEMINI_MAX_RETRIES=2`, `GEMINI_RETRY_BACKOFF_SECONDS=1.0`).
 
 ### Optional Roboflow Setup & Capability Gate
 
-Roboflow (`inference-sdk`) is **optional** and **disabled by default**. It activates only when `ROBOFLOW_API_KEY`, `ROBOFLOW_MODEL_ID`, and an explicit `ROBOFLOW_VERIFIED_CLASSES` mapping (`class_label:building|road`) are configured. Generic building or road detectors are never assumed to identify cyclone damage, and unmapped labels are ignored.
+Roboflow (`inference-sdk`) is **optional** and **disabled by default**. It activates only when `ROBOFLOW_API_KEY`, `ROBOFLOW_MODEL_ID`, and an explicit `ROBOFLOW_VERIFIED_CLASSES` mapping (`class_label:building|road`) are configured in `.env`. Generic building or road object detectors are never assumed to identify cyclone damage, and unmapped labels are ignored.
+
+### Common API Errors & Troubleshooting
+
+- **`GeminiConfigurationError`:** `GEMINI_API_KEY` or `GEMINI_MODEL` is missing or still set to the `.env.example` placeholder.
+- **`GeminiAuthError` (HTTP 401/403):** Invalid or unauthorized API key (never retried). Verify your key in Google AI Studio.
+- **`GeminiUnsupportedModelError` (HTTP 404 / unsupported 400):** `GEMINI_MODEL` is not accessible via the API for your account/region (never retried). Check available model IDs in `ai.google.dev/gemini-api/docs/models`.
+- **`GeminiRateLimitError` (HTTP 429) / `GeminiTimeoutError`:** Retried automatically up to `GEMINI_MAX_RETRIES` with exponential backoff; if persistent, wait for quota reset or switch to a higher-quota model ID.
+- **`GeminiValidationError`:** Model returned empty, non-JSON, or schema-invalid output; persisted as `assessment_status="failed"` requiring human review rather than zero damage.
 
 ### Single-Image Assessment Usage
 
@@ -321,6 +340,14 @@ Run Step 7 Streamlit UI integration tests (`AppTest`, no live API keys required)
 ```bash
 uv run pytest tests/test_ui_navigation.py tests/test_ui_dashboard.py tests/test_ui_upload.py tests/test_ui_verification.py tests/test_ui_reports.py tests/test_ui_map.py -v
 ```
+
+Run Step 8 opt-in live API smoke tests (requires real `.env` credentials; deselected by default):
+
+```bash
+.\.venv\Scripts\python.exe -m pytest tests/integration -m live_api -v
+```
+
+Note: The built-in live smoke test uses a synthetic noise+grid image solely to verify API connectivity, structured validation, persistence, and safe uncertainty withholding (`severity_score=None`, `human_review_required=True`). To also test a genuine local aerial photograph without committing media, set `AEROTRIAGE_LIVE_TEST_IMAGE=path\to\aerial.jpg` before running the `live_api` command. Real-world damage interpretation remains to be validated manually on genuine aerial imagery.
 
 ## Important Safeguards & Disclaimers
 

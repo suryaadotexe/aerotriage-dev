@@ -18,9 +18,9 @@ STRICT MVP EXCLUSIONS AND SAFETY RULES:
 - Do NOT assess or output flood depth, waterlogging, crop/agricultural damage, casualties, trapped people, exact affected population counts, hidden internal structural damage, or exact relief supply quantities.
 - Only report what is visibly supported by the image.
 - Distinguish clearly between:
-  - "observed": clearly visible damage or clear evidence of intact condition.
-  - "not_observed": the asset type is visible and undamaged, or no damage of this category is visible.
-  - "uncertain": visibility, angle, occlusion, or image quality prevents a reliable determination.
+  - "observed": damage is clearly visible in the image (set observed=true).
+  - "not_observed": the asset appears intact or no damage of this category is visible (set observed=false, severity="none").
+  - "uncertain": visibility, angle, occlusion, or image quality prevents a reliable determination (set observed=false).
 - Confidence scores (0.0 to 1.0) are uncalibrated model estimates; never overstate certainty.
 - Output strictly valid JSON matching the requested schema without extra keys.
 """

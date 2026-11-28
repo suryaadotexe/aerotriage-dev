@@ -29,3 +29,7 @@ exclude-dependencies = ["opencv-python"]
 [tool.pytest.ini_options]
 testpaths = ["tests"]
 pythonpath = ["."]
+addopts = "-m 'not live_api'"
+markers = [
+    "live_api: opt-in real external API connectivity smoke tests (deselected by default)",
+]

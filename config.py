@@ -177,6 +177,8 @@ class AppConfig(BaseModel):
     gemini_api_key: str = Field(default="")
     gemini_model: str = Field(default="")
     gemini_timeout_seconds: float = Field(default=30.0, gt=0.0)
+    gemini_max_retries: int = Field(default=2, ge=0, le=5)
+    gemini_retry_backoff_seconds: float = Field(default=1.0, ge=0.0, le=30.0)
     roboflow_api_key: str = Field(default="")
     roboflow_model_id: str = Field(default="")
     roboflow_api_url: str = Field(default="https://detect.roboflow.com")
@@ -210,8 +212,12 @@ class AppConfig(BaseModel):
 
     @property
     def has_gemini_model(self) -> bool:
-        """Return True when GEMINI_MODEL is configured."""
-        return bool(self.gemini_model.strip())
+        """Return True when a non-placeholder GEMINI_MODEL is configured."""
+        model = self.gemini_model.strip()
+        return bool(model) and model not in {
+            "your_verified_gemini_model_id",
+            "your_gemini_model_here",
+        }
 
     @property
     def has_roboflow_credentials(self) -> bool:
@@ -273,7 +279,13 @@ def load_config(
     Process environment variables take precedence over `.env` entries (`override=False`).
     """
     root = base_dir or PROJECT_ROOT
-    dotenv_target = Path(env_file) if env_file is not None else (root / ".env")
+    env_override = os.getenv("AEROTRIAGE_ENV_FILE", "").strip()
+    if env_file is not None:
+        dotenv_target = Path(env_file)
+    elif env_override:
+        dotenv_target = Path(env_override)
+    else:
+        dotenv_target = root / ".env"
     if dotenv_target.exists():
         load_dotenv(dotenv_path=dotenv_target, override=False)
 
@@ -296,6 +308,10 @@ def load_config(
 
     raw_timeout = os.getenv("GEMINI_TIMEOUT_SECONDS", "").strip()
     gemini_timeout = float(raw_timeout) if raw_timeout else 30.0
+    raw_retries = os.getenv("GEMINI_MAX_RETRIES", "").strip()
+    gemini_retries = int(raw_retries) if raw_retries else 2
+    raw_backoff = os.getenv("GEMINI_RETRY_BACKOFF_SECONDS", "").strip()
+    gemini_backoff = float(raw_backoff) if raw_backoff else 1.0
     rf_class_map = _parse_roboflow_class_map(os.getenv("ROBOFLOW_VERIFIED_CLASSES"))
     rf_api_url = (
         os.getenv("ROBOFLOW_API_URL", "https://detect.roboflow.com").strip()
@@ -312,6 +328,8 @@ def load_config(
         gemini_api_key=os.getenv("GEMINI_API_KEY", "").strip(),
         gemini_model=os.getenv("GEMINI_MODEL", "").strip(),
         gemini_timeout_seconds=gemini_timeout,
+        gemini_max_retries=gemini_retries,
+        gemini_retry_backoff_seconds=gemini_backoff,
         roboflow_api_key=os.getenv("ROBOFLOW_API_KEY", "").strip(),
         roboflow_model_id=os.getenv("ROBOFLOW_MODEL_ID", "").strip(),
         roboflow_api_url=rf_api_url,

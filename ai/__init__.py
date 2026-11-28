@@ -14,8 +14,10 @@ from ai.gemini_client import (
     GeminiClient,
     GeminiClientError,
     GeminiConfigurationError,
+    GeminiConnectivityStatus,
     GeminiRateLimitError,
     GeminiTimeoutError,
+    GeminiUnsupportedModelError,
     GeminiValidationError,
 )
 from ai.prompts import SYSTEM_INSTRUCTION, build_assessment_prompt
@@ -29,8 +31,10 @@ __all__ = [
     "GeminiClient",
     "GeminiClientError",
     "GeminiConfigurationError",
+    "GeminiConnectivityStatus",
     "GeminiRateLimitError",
     "GeminiTimeoutError",
+    "GeminiUnsupportedModelError",
     "GeminiValidationError",
     "PipelineRunResult",
     "RoboflowAssessmentResult",

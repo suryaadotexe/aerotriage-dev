@@ -1,11 +1,12 @@
-"""Gemini API multimodal client with strict Pydantic validation and error handling."""
+"""Gemini API multimodal client with strict Pydantic validation, retries, and error handling."""
 
 from __future__ import annotations
 
 import json
+import time
 from io import BytesIO
 from pathlib import Path
-from typing import Any
+from typing import Any, Callable
 
 from google import genai
 from google.genai import errors as genai_errors
@@ -40,6 +41,10 @@ class GeminiAuthError(GeminiClientError):
     """Raised on authentication/authorization failure (HTTP 401/403)."""
 
 
+class GeminiUnsupportedModelError(GeminiClientError):
+    """Raised when the configured GEMINI_MODEL ID is not found or unsupported by the API."""
+
+
 class GeminiRateLimitError(GeminiClientError):
     """Raised when the Gemini API returns HTTP 429 rate limiting."""
 
@@ -54,6 +59,16 @@ class GeminiAPIError(GeminiClientError):
 
 class GeminiValidationError(GeminiClientError):
     """Raised when Gemini returns empty, malformed JSON, or schema-invalid output."""
+
+
+class GeminiConnectivityStatus(BaseModel):
+    """Outcome of a safe Gemini API credentials & model availability check."""
+
+    model_config = ConfigDict(extra="forbid")
+
+    connected: bool
+    model_id: str
+    detail: str
 
 
 class GeminiAssessmentPayload(BaseModel):
@@ -118,7 +133,6 @@ def _extract_response_text(response: Any) -> str:
     if isinstance(text, str) and text.strip():
         return text.strip()
 
-    # Fallback inspection of candidates if `.text` is empty
     candidates = getattr(response, "candidates", None) or []
     for cand in candidates:
         content = getattr(cand, "content", None)
@@ -135,17 +149,75 @@ def _extract_response_text(response: Any) -> str:
     raise GeminiValidationError("Gemini returned an empty response body.")
 
 
+def _classify_api_error(
+    exc: genai_errors.APIError,
+    *,
+    api_key: str,
+    model_id: str,
+) -> tuple[GeminiClientError, bool]:
+    """Map an APIError to a typed exception and indicate whether it is transient/retryable."""
+    status_code = getattr(exc, "code", None)
+    safe_msg = _sanitize_error_message(str(exc), api_key)
+    lowered = safe_msg.lower()
+
+    if status_code in {401, 403}:
+        return (
+            GeminiAuthError(
+                f"Gemini authentication/authorization failed (HTTP {status_code}): {safe_msg}"
+            ),
+            False,
+        )
+    if status_code == 404 or (
+        status_code == 400
+        and any(
+            hint in lowered
+            for hint in ("not found", "unsupported", "invalid model", "unknown model")
+        )
+    ):
+        return (
+            GeminiUnsupportedModelError(
+                f"Configured GEMINI_MODEL '{model_id}' is unavailable or unsupported (HTTP {status_code}): {safe_msg}"
+            ),
+            False,
+        )
+    if status_code == 429:
+        return (
+            GeminiRateLimitError(
+                f"Gemini rate limit exceeded (HTTP 429): {safe_msg}"
+            ),
+            True,
+        )
+    if status_code in {408, 504}:
+        return (
+            GeminiTimeoutError(
+                f"Gemini request timed out (HTTP {status_code}): {safe_msg}"
+            ),
+            True,
+        )
+    if isinstance(status_code, int) and status_code >= 500:
+        return (
+            GeminiAPIError(f"Gemini server error (HTTP {status_code}): {safe_msg}"),
+            True,
+        )
+    return (
+        GeminiAPIError(f"Gemini API error (status={status_code}): {safe_msg}"),
+        False,
+    )
+
+
 class GeminiClient:
-    """Modular Gemini API client using `google-genai` with strict Pydantic validation."""
+    """Modular Gemini API client using `google-genai` with bounded retries and validation."""
 
     def __init__(
         self,
         config: AppConfig | None = None,
         *,
         sdk_client: Any | None = None,
+        sleep_fn: Callable[[float], None] = time.sleep,
     ) -> None:
         self.config = config or load_config()
         self._sdk_client = sdk_client
+        self._sleep_fn = sleep_fn
 
     def _validate_configuration(self) -> tuple[str, str]:
         if not self.config.has_gemini_api_key:
@@ -156,7 +228,7 @@ class GeminiClient:
         if not self.config.has_gemini_model:
             raise GeminiConfigurationError(
                 "GEMINI_MODEL is not configured. Set GEMINI_MODEL in .env or environment "
-                "to an API-accessible Gemini model identifier."
+                "to a verified API-accessible Gemini model identifier."
             )
         return self.config.gemini_api_key, self.config.gemini_model
 
@@ -169,13 +241,37 @@ class GeminiClient:
             http_options=types.HttpOptions(timeout=timeout_ms),
         )
 
+    def check_connectivity(self) -> GeminiConnectivityStatus:
+        """Verify Gemini credentials and configured model access without exposing secrets."""
+        api_key, model_id = self._validate_configuration()
+        client = self._get_client(api_key)
+        try:
+            info = client.models.get(model=model_id)
+        except genai_errors.APIError as exc:
+            mapped, _ = _classify_api_error(exc, api_key=api_key, model_id=model_id)
+            raise mapped from exc
+        except TimeoutError as exc:
+            raise GeminiTimeoutError(
+                f"Gemini connectivity check timed out after {self.config.gemini_timeout_seconds}s."
+            ) from exc
+        except Exception as exc:
+            safe_msg = _sanitize_error_message(str(exc), api_key)
+            raise GeminiAPIError(f"Gemini connectivity check failed: {safe_msg}") from exc
+
+        resolved_name = getattr(info, "name", None) or model_id
+        return GeminiConnectivityStatus(
+            connected=True,
+            model_id=model_id,
+            detail=f"Verified Gemini API access for model '{resolved_name}'.",
+        )
+
     def assess_image(
         self,
         image_path: Path | str,
         *,
         quality: ImageQualityAssessment | None = None,
     ) -> GeminiAssessmentPayload:
-        """Send an image to Gemini and return a Pydantic-validated damage payload."""
+        """Send an image to Gemini with bounded transient retries and Pydantic validation."""
         api_key, model_id = self._validate_configuration()
 
         src = Path(image_path)
@@ -197,40 +293,52 @@ class GeminiClient:
         )
 
         client = self._get_client(api_key)
-        try:
-            response = client.models.generate_content(
-                model=model_id,
-                contents=[image_part, prompt_text],
-                config=gen_config,
-            )
-        except TimeoutError as exc:
-            raise GeminiTimeoutError(
-                f"Gemini request timed out after {self.config.gemini_timeout_seconds}s."
-            ) from exc
-        except genai_errors.APIError as exc:
-            status_code = getattr(exc, "code", None)
-            safe_msg = _sanitize_error_message(str(exc), api_key)
-            if status_code in {401, 403}:
-                raise GeminiAuthError(
-                    f"Gemini authentication/authorization failed (HTTP {status_code}): {safe_msg}"
-                ) from exc
-            if status_code == 429:
-                raise GeminiRateLimitError(
-                    f"Gemini rate limit exceeded (HTTP 429): {safe_msg}"
-                ) from exc
-            if status_code in {408, 504}:
-                raise GeminiTimeoutError(
-                    f"Gemini request timed out (HTTP {status_code}): {safe_msg}"
-                ) from exc
-            raise GeminiAPIError(
-                f"Gemini API error (status={status_code}): {safe_msg}"
-            ) from exc
-        except Exception as exc:
-            # Handle transport/client timeouts or unexpected SDK exceptions safely
-            msg = _sanitize_error_message(str(exc), api_key)
-            if "timed out" in msg.lower() or "timeout" in msg.lower():
-                raise GeminiTimeoutError(f"Gemini request timed out: {msg}") from exc
-            raise GeminiAPIError(f"Gemini request failed: {msg}") from exc
+        max_attempts = 1 + self.config.gemini_max_retries
+        response: Any = None
+
+        for attempt in range(max_attempts):
+            try:
+                response = client.models.generate_content(
+                    model=model_id,
+                    contents=[image_part, prompt_text],
+                    config=gen_config,
+                )
+                break
+            except TimeoutError as exc:
+                mapped: GeminiClientError = GeminiTimeoutError(
+                    f"Gemini request timed out after {self.config.gemini_timeout_seconds}s."
+                )
+                retryable = True
+                cause: BaseException = exc
+            except genai_errors.APIError as exc:
+                mapped, retryable = _classify_api_error(
+                    exc, api_key=api_key, model_id=model_id
+                )
+                cause = exc
+            except (ConnectionError, OSError) as exc:
+                msg = _sanitize_error_message(str(exc), api_key)
+                if "timed out" in msg.lower() or "timeout" in msg.lower():
+                    mapped = GeminiTimeoutError(f"Gemini request timed out: {msg}")
+                else:
+                    mapped = GeminiAPIError(f"Gemini network error: {msg}")
+                retryable = True
+                cause = exc
+            except Exception as exc:
+                msg = _sanitize_error_message(str(exc), api_key)
+                if "timed out" in msg.lower() or "timeout" in msg.lower():
+                    mapped = GeminiTimeoutError(f"Gemini request timed out: {msg}")
+                    retryable = True
+                else:
+                    mapped = GeminiAPIError(f"Gemini request failed: {msg}")
+                    retryable = False
+                cause = exc
+
+            if not retryable or attempt >= max_attempts - 1:
+                raise mapped from cause
+
+            delay = self.config.gemini_retry_backoff_seconds * (2**attempt)
+            if delay > 0:
+                self._sleep_fn(delay)
 
         raw_text = _extract_response_text(response)
         try:
