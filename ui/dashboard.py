@@ -142,8 +142,13 @@ def render_dashboard_page(
                     unsafe_allow_html=True,
                 )
             with rev_col:
+                provisional_tag = (
+                    " *(Provisional — unverified findings withheld)*"
+                    if row.pending_review_count > 0
+                    else ""
+                )
                 st.markdown(
                     f"**Media & Review**  \n"
                     f"{row.total_media_count} media | {row.human_review_status} "
-                    f"(pending: {row.pending_review_count})"
+                    f"(pending: {row.pending_review_count}){provisional_tag}"
                 )

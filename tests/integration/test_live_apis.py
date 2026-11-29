@@ -29,7 +29,7 @@ from db.database import (
     save_location,
 )
 from processing.image_ingestion import ingest_image
-from schemas import DataOrigin, LocationRecord, QualityStatus
+from schemas import DamageSeverityLevel, DataOrigin, LocationRecord, QualityStatus
 
 pytestmark = pytest.mark.live_api
 
@@ -189,7 +189,11 @@ def test_live_gemini_genuine_aerial_image_if_available(tmp_path: Path) -> None:
         result.assessment.building_damage.observation_status != "uncertain"
         or result.assessment.road_damage.observation_status != "uncertain"
     )
-    if result.quality.status == QualityStatus.ANALYSABLE and has_evaluable_domain:
+    if (
+        result.quality.status == QualityStatus.ANALYSABLE
+        and has_evaluable_domain
+        and not result.assessment.human_review_required
+    ):
         assert result.severity_score is not None
         assert result.relief_priority is not None
         assert len(list_severity_assessments("ODI-LIVE-AERIAL", db_file)) == 1
@@ -215,3 +219,49 @@ def test_live_roboflow_smoke_if_configured(tmp_path: Path) -> None:
 
     rf_result = RoboflowClient(base_cfg).detect_damage(img_path)
     assert rf_result.status == "completed", rf_result.error_message or rf_result.reason
+
+
+def test_live_rescuenet_11117_ambiguous_debris_regression_opt_in(tmp_path: Path) -> None:
+    """Opt-in live regression test using genuine RescueNet 11117.jpg (shoreline wreckage + road blockage)."""
+    base_cfg = _require_gemini_config()
+    sample_img = Path(__file__).resolve().parent.parent.parent / "data" / "real_test" / "images" / "11117.jpg"
+    if not sample_img.is_file():
+        pytest.skip("RescueNet 11117.jpg sample not present under data/real_test/images/.")
+
+    cfg = base_cfg.model_copy(
+        update={
+            "base_dir": tmp_path,
+            "db_path": tmp_path / "live_11117.db",
+            "uploads_dir": tmp_path / "uploads",
+            "frames_dir": tmp_path / "uploads" / "extracted_frames",
+        }
+    )
+    db_file = init_database(config=cfg)
+    save_location(
+        LocationRecord(
+            location_code="RN-OPTIN-11117",
+            area_name="RescueNet 11117 Opt-In Live Regression",
+            district="External Benchmark (No Odisha GPS)",
+            coordinates=None,
+            origin=DataOrigin.UPLOADED,
+        ),
+        db_file,
+    )
+    ing = ingest_image(
+        location_code="RN-OPTIN-11117",
+        source_path=sample_img,
+        original_filename="11117.jpg",
+        config=cfg,
+        db_path=db_file,
+    )
+    res = assess_media(ing.media.media_id, db_path=db_file, config=cfg)
+
+    assert res.assessment.assessment_status == "completed"
+    assert res.assessment.building_damage is not None
+    assert res.assessment.road_damage is not None
+    # Key safeguard invariant: shoreline wreckage scene must NOT silently produce an unreviewed
+    # automatic destroyed-building critical priority without flagging human review.
+    if res.assessment.building_damage.severity == DamageSeverityLevel.DESTROYED:
+        assert res.assessment.human_review_required is True
+        assert res.severity_score is None
+        assert res.relief_priority is None

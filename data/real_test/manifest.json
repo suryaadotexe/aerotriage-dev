@@ -1,0 +1,517 @@
+{
+  "dataset_name": "RescueNet: A High-Resolution UAV Semantic Segmentation Benchmark Dataset for Natural Disaster Damage Assessment",
+  "paper": "Rahnemoonfar, M., Chowdhury, T., & Murphy, R. (2023). RescueNet: a high resolution UAV semantic segmentation dataset for natural disaster damage assessment. Scientific Data, 10, 913. https://doi.org/10.1038/s41597-023-02799-4",
+  "official_github": "https://github.com/BinaLab/RescueNet-A-High-Resolution-Post-Disaster-UAV-Dataset-for-Semantic-Segmentation",
+  "official_figshare_collection": "https://springernature.figshare.com/collections/RescueNet_A_High_Resolution_UAV_Semantic_Segmentation_Benchmark_Dataset_for_Natural_Disaster_Damage_Assessment/6647354/1",
+  "dataset_license": "Creative Commons Attribution-NonCommercial-NoDerivatives 4.0 International (CC BY-NC-ND 4.0)",
+  "license_url": "https://creativecommons.org/licenses/by-nc-nd/4.0/",
+  "sample_count": 10,
+  "records": [
+    {
+      "image_filename": "10838.jpg",
+      "mask_filename": "10838_lab.png",
+      "location_code_in_validation": "RN-TEST-10838",
+      "validation_category": "building_damage",
+      "visual_description": "Destroyed concrete slabs, timber framing wreckage, damaged shingle roof; no paved road labels.",
+      "dataset_source": {
+        "zip_archive": "segmentation-testset.zip (https://ndownloader.figshare.com/files/40583084)",
+        "archive_image_member": "test-org-img/10838.jpg",
+        "archive_mask_member": "test-label-img/10838_lab.png",
+        "unmodified_original_sha256": "147d5d64fe533f9797fe4180ba4609864e144b2f7c7c3671bc61c88588ff3315",
+        "dimensions_px": [
+          4000,
+          3000
+        ],
+        "size_bytes": 4858369
+      },
+      "coordinates_for_aerotriage": null,
+      "coordinate_policy_note": "RescueNet images depict post-Hurricane Michael Florida UAV imagery, not Odisha. No Odisha GPS coordinates are invented; AeroTriage LocationRecord.coordinates is explicitly kept None.",
+      "reference_annotations": {
+        "neighborhood_id": 2,
+        "neighborhood_label": "Major Damage",
+        "pixel_mask_percentages": {
+          "Background": 60.52,
+          "Water": 15.9,
+          "Building_Major_Damage": 6.45,
+          "Building_Total_Destruction": 15.82,
+          "Tree": 1.31
+        },
+        "aerotriage_mapped_reference": {
+          "building_classes_present": {
+            "Building_Major_Damage": 6.45,
+            "Building_Total_Destruction": 15.82
+          },
+          "road_classes_present": {},
+          "excluded_mvp_context_classes": {
+            "Water": 15.9,
+            "Tree": 1.31
+          }
+        }
+      },
+      "aerotriage_quality_precheck": {
+        "status": "analysable",
+        "issues": [],
+        "blur_score": 1272.18,
+        "brightness_score": 122.12,
+        "contrast_score": 63.93,
+        "haze_score": 0.2486,
+        "obstruction_score": 0.0,
+        "requires_human_review": false
+      }
+    },
+    {
+      "image_filename": "10955.jpg",
+      "mask_filename": "10955_lab.png",
+      "location_code_in_validation": "RN-TEST-10955",
+      "validation_category": "building_damage",
+      "visual_description": "Storm-stripped roof decking and minor corner roof damage beside boat/canal debris.",
+      "dataset_source": {
+        "zip_archive": "segmentation-testset.zip (https://ndownloader.figshare.com/files/40583084)",
+        "archive_image_member": "test-org-img/10955.jpg",
+        "archive_mask_member": "test-label-img/10955_lab.png",
+        "unmodified_original_sha256": "a7c85766ba11c274c9c5a8450809c1e2f0dd0c7988c601d33bf941bc3c9def03",
+        "dimensions_px": [
+          4000,
+          3000
+        ],
+        "size_bytes": 4762924
+      },
+      "coordinates_for_aerotriage": null,
+      "coordinate_policy_note": "RescueNet images depict post-Hurricane Michael Florida UAV imagery, not Odisha. No Odisha GPS coordinates are invented; AeroTriage LocationRecord.coordinates is explicitly kept None.",
+      "reference_annotations": {
+        "neighborhood_id": 2,
+        "neighborhood_label": "Major Damage",
+        "pixel_mask_percentages": {
+          "Background": 50.51,
+          "Water": 33.25,
+          "Building_Minor_Damage": 15.44,
+          "Vehicle": 0.79
+        },
+        "aerotriage_mapped_reference": {
+          "building_classes_present": {
+            "Building_Minor_Damage": 15.44
+          },
+          "road_classes_present": {},
+          "excluded_mvp_context_classes": {
+            "Water": 33.25,
+            "Vehicle": 0.79
+          }
+        }
+      },
+      "aerotriage_quality_precheck": {
+        "status": "analysable",
+        "issues": [],
+        "blur_score": 1559.75,
+        "brightness_score": 119.23,
+        "contrast_score": 81.4,
+        "haze_score": 0.2345,
+        "obstruction_score": 0.0,
+        "requires_human_review": false
+      }
+    },
+    {
+      "image_filename": "10844.jpg",
+      "mask_filename": "10844_lab.png",
+      "location_code_in_validation": "RN-TEST-10844",
+      "validation_category": "building_damage",
+      "visual_description": "Completely destroyed buildings adjacent to a cleared paved road with parked relief trucks.",
+      "dataset_source": {
+        "zip_archive": "segmentation-testset.zip (https://ndownloader.figshare.com/files/40583084)",
+        "archive_image_member": "test-org-img/10844.jpg",
+        "archive_mask_member": "test-label-img/10844_lab.png",
+        "unmodified_original_sha256": "1b306a0339473ca293455e1d72a9ee0d86e31046d15219e4e6f5d0b58fc89162",
+        "dimensions_px": [
+          4000,
+          3000
+        ],
+        "size_bytes": 4780860
+      },
+      "coordinates_for_aerotriage": null,
+      "coordinate_policy_note": "RescueNet images depict post-Hurricane Michael Florida UAV imagery, not Odisha. No Odisha GPS coordinates are invented; AeroTriage LocationRecord.coordinates is explicitly kept None.",
+      "reference_annotations": {
+        "neighborhood_id": 2,
+        "neighborhood_label": "Major Damage",
+        "pixel_mask_percentages": {
+          "Background": 80.08,
+          "Building_Total_Destruction": 10.94,
+          "Vehicle": 0.8,
+          "Road-Clear": 8.18
+        },
+        "aerotriage_mapped_reference": {
+          "building_classes_present": {
+            "Building_Total_Destruction": 10.94
+          },
+          "road_classes_present": {
+            "Road-Clear": 8.18
+          },
+          "excluded_mvp_context_classes": {
+            "Vehicle": 0.8
+          }
+        }
+      },
+      "aerotriage_quality_precheck": {
+        "status": "analysable",
+        "issues": [],
+        "blur_score": 2314.71,
+        "brightness_score": 140.06,
+        "contrast_score": 56.48,
+        "haze_score": 0.2853,
+        "obstruction_score": 0.0,
+        "requires_human_review": false
+      }
+    },
+    {
+      "image_filename": "11117.jpg",
+      "mask_filename": "11117_lab.png",
+      "location_code_in_validation": "RN-TEST-11117",
+      "validation_category": "road_damage",
+      "visual_description": "Blocked coastal roadway/apron covered with fallen trees, overturned boat, and structural debris.",
+      "dataset_source": {
+        "zip_archive": "segmentation-testset.zip (https://ndownloader.figshare.com/files/40583084)",
+        "archive_image_member": "test-org-img/11117.jpg",
+        "archive_mask_member": "test-label-img/11117_lab.png",
+        "unmodified_original_sha256": "a343943b31054c85786895a73d96a1f2d6ff153dc9cb1ff4b2a2a77e95bcd8d3",
+        "dimensions_px": [
+          4000,
+          3000
+        ],
+        "size_bytes": 4949933
+      },
+      "coordinates_for_aerotriage": null,
+      "coordinate_policy_note": "RescueNet images depict post-Hurricane Michael Florida UAV imagery, not Odisha. No Odisha GPS coordinates are invented; AeroTriage LocationRecord.coordinates is explicitly kept None.",
+      "reference_annotations": {
+        "neighborhood_id": 1,
+        "neighborhood_label": "Medium Damage",
+        "pixel_mask_percentages": {
+          "Background": 61.21,
+          "Water": 29.77,
+          "Road-Blocked": 9.02
+        },
+        "aerotriage_mapped_reference": {
+          "building_classes_present": {},
+          "road_classes_present": {
+            "Road-Blocked": 9.02
+          },
+          "excluded_mvp_context_classes": {
+            "Water": 29.77
+          }
+        }
+      },
+      "aerotriage_quality_precheck": {
+        "status": "analysable",
+        "issues": [],
+        "blur_score": 1216.49,
+        "brightness_score": 122.69,
+        "contrast_score": 71.44,
+        "haze_score": 0.2326,
+        "obstruction_score": 0.0,
+        "requires_human_review": false
+      }
+    },
+    {
+      "image_filename": "11272.jpg",
+      "mask_filename": "11272_lab.png",
+      "location_code_in_validation": "RN-TEST-11272",
+      "validation_category": "road_damage",
+      "visual_description": "Intact building alongside roadway heavily blocked by displaced structural debris and boats.",
+      "dataset_source": {
+        "zip_archive": "segmentation-testset.zip (https://ndownloader.figshare.com/files/40583084)",
+        "archive_image_member": "test-org-img/11272.jpg",
+        "archive_mask_member": "test-label-img/11272_lab.png",
+        "unmodified_original_sha256": "3502cc4b0dca8426d8c7553c9a69420e8faebab131dd736233bf163ac6d3c817",
+        "dimensions_px": [
+          4000,
+          3000
+        ],
+        "size_bytes": 4957583
+      },
+      "coordinates_for_aerotriage": null,
+      "coordinate_policy_note": "RescueNet images depict post-Hurricane Michael Florida UAV imagery, not Odisha. No Odisha GPS coordinates are invented; AeroTriage LocationRecord.coordinates is explicitly kept None.",
+      "reference_annotations": {
+        "neighborhood_id": 1,
+        "neighborhood_label": "Medium Damage",
+        "pixel_mask_percentages": {
+          "Background": 51.21,
+          "Water": 40.72,
+          "Building_No_Damage": 4.94,
+          "Road-Blocked": 3.12
+        },
+        "aerotriage_mapped_reference": {
+          "building_classes_present": {
+            "Building_No_Damage": 4.94
+          },
+          "road_classes_present": {
+            "Road-Blocked": 3.12
+          },
+          "excluded_mvp_context_classes": {
+            "Water": 40.72
+          }
+        }
+      },
+      "aerotriage_quality_precheck": {
+        "status": "analysable",
+        "issues": [],
+        "blur_score": 911.38,
+        "brightness_score": 107.57,
+        "contrast_score": 76.36,
+        "haze_score": 0.2046,
+        "obstruction_score": 0.0,
+        "requires_human_review": false
+      }
+    },
+    {
+      "image_filename": "10807.jpg",
+      "mask_filename": "10807_lab.png",
+      "location_code_in_validation": "RN-TEST-10807",
+      "validation_category": "road_damage",
+      "visual_description": "Residential street extensively blocked (22.39%) by building rubble alongside total destruction.",
+      "dataset_source": {
+        "zip_archive": "segmentation-testset.zip (https://ndownloader.figshare.com/files/40583084)",
+        "archive_image_member": "test-org-img/10807.jpg",
+        "archive_mask_member": "test-label-img/10807_lab.png",
+        "unmodified_original_sha256": "4d36962e756c7a8738e3fafeaa71d20b00885e3213d62388912f64d9c3a1d1c6",
+        "dimensions_px": [
+          4000,
+          3000
+        ],
+        "size_bytes": 4843577
+      },
+      "coordinates_for_aerotriage": null,
+      "coordinate_policy_note": "RescueNet images depict post-Hurricane Michael Florida UAV imagery, not Odisha. No Odisha GPS coordinates are invented; AeroTriage LocationRecord.coordinates is explicitly kept None.",
+      "reference_annotations": {
+        "neighborhood_id": 2,
+        "neighborhood_label": "Major Damage",
+        "pixel_mask_percentages": {
+          "Background": 59.57,
+          "Building_Total_Destruction": 15.77,
+          "Road-Clear": 1.26,
+          "Road-Blocked": 22.39,
+          "Tree": 1.01
+        },
+        "aerotriage_mapped_reference": {
+          "building_classes_present": {
+            "Building_Total_Destruction": 15.77
+          },
+          "road_classes_present": {
+            "Road-Clear": 1.26,
+            "Road-Blocked": 22.39
+          },
+          "excluded_mvp_context_classes": {
+            "Tree": 1.01
+          }
+        }
+      },
+      "aerotriage_quality_precheck": {
+        "status": "analysable",
+        "issues": [],
+        "blur_score": 2286.46,
+        "brightness_score": 138.11,
+        "contrast_score": 59.7,
+        "haze_score": 0.2793,
+        "obstruction_score": 0.0,
+        "requires_human_review": false
+      }
+    },
+    {
+      "image_filename": "13626.jpg",
+      "mask_filename": "13626_lab.png",
+      "location_code_in_validation": "RN-TEST-13626",
+      "validation_category": "no_or_minimal_damage",
+      "visual_description": "Three intact buildings along a clear paved street; minor yard debris and perimeter felled trees.",
+      "dataset_source": {
+        "zip_archive": "segmentation-testset.zip (https://ndownloader.figshare.com/files/40583084)",
+        "archive_image_member": "test-org-img/13626.jpg",
+        "archive_mask_member": "test-label-img/13626_lab.png",
+        "unmodified_original_sha256": "e0e994eaf1527f9d251d78eb7017f6f276fe370dfc428afebb05118eaeae7a48",
+        "dimensions_px": [
+          4000,
+          3000
+        ],
+        "size_bytes": 5013010
+      },
+      "coordinates_for_aerotriage": null,
+      "coordinate_policy_note": "RescueNet images depict post-Hurricane Michael Florida UAV imagery, not Odisha. No Odisha GPS coordinates are invented; AeroTriage LocationRecord.coordinates is explicitly kept None.",
+      "reference_annotations": {
+        "neighborhood_id": 0,
+        "neighborhood_label": "Superficial Damage",
+        "pixel_mask_percentages": {
+          "Background": 51.19,
+          "Building_No_Damage": 16.35,
+          "Vehicle": 0.26,
+          "Road-Clear": 15.28,
+          "Tree": 16.92
+        },
+        "aerotriage_mapped_reference": {
+          "building_classes_present": {
+            "Building_No_Damage": 16.35
+          },
+          "road_classes_present": {
+            "Road-Clear": 15.28
+          },
+          "excluded_mvp_context_classes": {
+            "Vehicle": 0.26,
+            "Tree": 16.92
+          }
+        }
+      },
+      "aerotriage_quality_precheck": {
+        "status": "analysable",
+        "issues": [],
+        "blur_score": 772.36,
+        "brightness_score": 124.92,
+        "contrast_score": 65.65,
+        "haze_score": 0.211,
+        "obstruction_score": 0.0,
+        "requires_human_review": false
+      }
+    },
+    {
+      "image_filename": "13076.jpg",
+      "mask_filename": "13076_lab.png",
+      "location_code_in_validation": "RN-TEST-13076",
+      "validation_category": "no_or_minimal_damage",
+      "visual_description": "Intact commercial warehouse and clear staging roadway/lot with utility vehicles.",
+      "dataset_source": {
+        "zip_archive": "segmentation-testset.zip (https://ndownloader.figshare.com/files/40583084)",
+        "archive_image_member": "test-org-img/13076.jpg",
+        "archive_mask_member": "test-label-img/13076_lab.png",
+        "unmodified_original_sha256": "d10b369d3b4ab26ae6c7d97e1eefc485a7b215582f8125e9b6d5957aded206aa",
+        "dimensions_px": [
+          4000,
+          3000
+        ],
+        "size_bytes": 4993385
+      },
+      "coordinates_for_aerotriage": null,
+      "coordinate_policy_note": "RescueNet images depict post-Hurricane Michael Florida UAV imagery, not Odisha. No Odisha GPS coordinates are invented; AeroTriage LocationRecord.coordinates is explicitly kept None.",
+      "reference_annotations": {
+        "neighborhood_id": 0,
+        "neighborhood_label": "Superficial Damage",
+        "pixel_mask_percentages": {
+          "Background": 16.11,
+          "Building_No_Damage": 18.8,
+          "Vehicle": 5.03,
+          "Road-Clear": 37.96,
+          "Tree": 22.1
+        },
+        "aerotriage_mapped_reference": {
+          "building_classes_present": {
+            "Building_No_Damage": 18.8
+          },
+          "road_classes_present": {
+            "Road-Clear": 37.96
+          },
+          "excluded_mvp_context_classes": {
+            "Vehicle": 5.03,
+            "Tree": 22.1
+          }
+        }
+      },
+      "aerotriage_quality_precheck": {
+        "status": "analysable",
+        "issues": [],
+        "blur_score": 950.68,
+        "brightness_score": 112.15,
+        "contrast_score": 71.09,
+        "haze_score": 0.2036,
+        "obstruction_score": 0.0,
+        "requires_human_review": false
+      }
+    },
+    {
+      "image_filename": "11616.jpg",
+      "mask_filename": "11616_lab.png",
+      "location_code_in_validation": "RN-TEST-11616",
+      "validation_category": "difficult_visibility_uncertain",
+      "visual_description": "Washed-out pale sand with tire tracks; naturally fails AeroTriage sharpness/haze thresholds (uncertain) and lacks structures.",
+      "dataset_source": {
+        "zip_archive": "segmentation-testset.zip (https://ndownloader.figshare.com/files/40583084)",
+        "archive_image_member": "test-org-img/11616.jpg",
+        "archive_mask_member": "test-label-img/11616_lab.png",
+        "unmodified_original_sha256": "3393c43e0a6e6edfc1c1357a63ce21e43bd17608c69ae5e22a52a07a9364e625",
+        "dimensions_px": [
+          4000,
+          3000
+        ],
+        "size_bytes": 6418635
+      },
+      "coordinates_for_aerotriage": null,
+      "coordinate_policy_note": "RescueNet images depict post-Hurricane Michael Florida UAV imagery, not Odisha. No Odisha GPS coordinates are invented; AeroTriage LocationRecord.coordinates is explicitly kept None.",
+      "reference_annotations": {
+        "neighborhood_id": 0,
+        "neighborhood_label": "Superficial Damage",
+        "pixel_mask_percentages": {
+          "Background": 100.0
+        },
+        "aerotriage_mapped_reference": {
+          "building_classes_present": {},
+          "road_classes_present": {},
+          "excluded_mvp_context_classes": {}
+        }
+      },
+      "aerotriage_quality_precheck": {
+        "status": "uncertain",
+        "issues": [
+          "blur",
+          "haze"
+        ],
+        "blur_score": 61.55,
+        "brightness_score": 174.29,
+        "contrast_score": 23.45,
+        "haze_score": 0.6617,
+        "obstruction_score": 0.0,
+        "requires_human_review": true
+      }
+    },
+    {
+      "image_filename": "11257.jpg",
+      "mask_filename": "11257_lab.png",
+      "location_code_in_validation": "RN-TEST-11257",
+      "validation_category": "difficult_visibility_uncertain",
+      "visual_description": "Dense tangled fallen tree canopy (96.93%) over floodwater with zero buildings and tiny 0.56% road corner.",
+      "dataset_source": {
+        "zip_archive": "segmentation-testset.zip (https://ndownloader.figshare.com/files/40583084)",
+        "archive_image_member": "test-org-img/11257.jpg",
+        "archive_mask_member": "test-label-img/11257_lab.png",
+        "unmodified_original_sha256": "e6bf75da0ad2231f69d6beac4ae70f58fc8d1d196ce398d8b54c450ebcc7a1d4",
+        "dimensions_px": [
+          4000,
+          3000
+        ],
+        "size_bytes": 4997177
+      },
+      "coordinates_for_aerotriage": null,
+      "coordinate_policy_note": "RescueNet images depict post-Hurricane Michael Florida UAV imagery, not Odisha. No Odisha GPS coordinates are invented; AeroTriage LocationRecord.coordinates is explicitly kept None.",
+      "reference_annotations": {
+        "neighborhood_id": 1,
+        "neighborhood_label": "Medium Damage",
+        "pixel_mask_percentages": {
+          "Background": 2.36,
+          "Water": 0.14,
+          "Road-Clear": 0.56,
+          "Tree": 96.93
+        },
+        "aerotriage_mapped_reference": {
+          "building_classes_present": {},
+          "road_classes_present": {
+            "Road-Clear": 0.56
+          },
+          "excluded_mvp_context_classes": {
+            "Water": 0.14,
+            "Tree": 96.93
+          }
+        }
+      },
+      "aerotriage_quality_precheck": {
+        "status": "analysable",
+        "issues": [],
+        "blur_score": 2138.81,
+        "brightness_score": 130.62,
+        "contrast_score": 72.15,
+        "haze_score": 0.2523,
+        "obstruction_score": 0.0,
+        "requires_human_review": false
+      }
+    }
+  ]
+}

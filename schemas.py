@@ -236,6 +236,7 @@ class ImageDamageAssessment(BaseModel):
     assessment_status: Literal["completed", "skipped_unusable", "failed"] = "completed"
     assessment_skipped_reason: str | None = None
     human_review_required: bool = False
+    human_review_reasons: list[str] = Field(default_factory=list)
     has_model_conflict: bool = False
     limitations: str = ""
     evidence_summary: str = ""

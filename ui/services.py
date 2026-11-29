@@ -276,6 +276,9 @@ def collect_flagged_items(
                 and ass.road_damage.observation_status == "uncertain"
             ):
                 reasons.append("Uncertain road observation")
+            for trigger_reason in ass.human_review_reasons:
+                if trigger_reason not in reasons:
+                    reasons.append(trigger_reason)
 
             ver = latest_ver_map.get(ass.assessment_id)
             if ass.human_review_required and ver is None:

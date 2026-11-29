@@ -328,5 +328,6 @@ def create_unusable_assessment_placeholder(
         model_name=None,
         assessment_skipped_reason=reason,
         human_review_required=True,
+        human_review_reasons=[f"Image classified as unusable: {reason}"],
         error_message=None,
     )

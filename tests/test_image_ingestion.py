@@ -115,6 +115,22 @@ def test_successful_jpeg_png_and_webp_ingestion_preserves_originals(
         assert res_webp.detected_format == "WEBP"
         assert Path(res_webp.media.preserved_original_path).read_bytes() == webp_bytes
 
+    # Multi-Picture Object (MPO) JPEG-backed container (e.g., DJI UAV cameras)
+    mpo_buf = BytesIO()
+    with Image.open(BytesIO(jpeg_bytes)) as primary, Image.open(BytesIO(jpeg_bytes)) as thumb:
+        thumb.thumbnail((160, 120))
+        primary.save(mpo_buf, format="MPO", save_all=True, append_images=[thumb])
+    mpo_bytes = mpo_buf.getvalue()
+    res_mpo = ingest_image(
+        location_code="ODI-UPL-10",
+        raw_bytes=mpo_bytes,
+        original_filename="dji_uav_capture.jpg",
+        config=cfg,
+        db_path=db_file,
+    )
+    assert res_mpo.detected_format == "JPEG"
+    assert Path(res_mpo.media.preserved_original_path).read_bytes() == mpo_bytes
+
 
 def test_duplicate_filenames_produce_unique_preserved_paths(tmp_path: Path) -> None:
     cfg, db_file = _setup_env(tmp_path)

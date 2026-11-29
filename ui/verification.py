@@ -120,6 +120,11 @@ def render_verification_page(
                 f"**Review status:** `{item.current_review_status}` | "
                 f"**Flag reasons:** {', '.join(item.flag_reasons)}"
             )
+            if ass.human_review_reasons:
+                st.warning(
+                    "**Provisional AI Review Triggers:** "
+                    + " | ".join(ass.human_review_reasons)
+                )
             issues_str = ", ".join(i.value for i in ass.quality.issues) or "none"
             st.caption(f"Quality issues: {issues_str} | Notes: {ass.quality.notes}")
 
@@ -207,12 +212,19 @@ def render_verification_page(
 
                 if submitted:
                     clean_reviewer = reviewer_name.strip()
+                    chosen_status = VerificationStatus(decision)
                     if not clean_reviewer:
                         st.error(
                             "Explicit reviewer name is required; reviewer identity cannot be blank."
                         )
+                    elif (
+                        chosen_status == VerificationStatus.REJECTED_UNUSABLE
+                        and not notes.strip()
+                    ):
+                        st.error(
+                            "Please enter a rejection reason in Verification Notes when rejecting an assessment."
+                        )
                     else:
-                        chosen_status = VerificationStatus(decision)
                         saved_ver, score_res = submit_human_verification(
                             assessment_id=ass.assessment_id,
                             status=chosen_status,

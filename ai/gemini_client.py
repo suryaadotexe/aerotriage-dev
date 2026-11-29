@@ -11,7 +11,7 @@ from typing import Any, Callable
 from google import genai
 from google.genai import errors as genai_errors
 from google.genai import types
-from PIL import Image, UnidentifiedImageError
+from PIL import Image, JpegImagePlugin, UnidentifiedImageError
 from pydantic import BaseModel, ConfigDict, Field, ValidationError, model_validator
 
 from ai.prompts import SYSTEM_INSTRUCTION, build_assessment_prompt
@@ -113,6 +113,9 @@ def _detect_mime_type(image_bytes: bytes) -> str:
     try:
         with Image.open(BytesIO(image_bytes)) as img:
             fmt = (img.format or "").upper()
+            # Treat JPEG-backed MPO containers (common in DJI UAV cameras) as standard image/jpeg.
+            if fmt == "MPO" and isinstance(img, JpegImagePlugin.JpegImageFile):
+                fmt = "JPEG"
     except (UnidentifiedImageError, OSError, ValueError) as exc:
         raise GeminiValidationError(
             f"Cannot decode image bytes before Gemini upload: {exc}"

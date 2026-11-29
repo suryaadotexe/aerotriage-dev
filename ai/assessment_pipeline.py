@@ -6,7 +6,7 @@ import uuid
 from datetime import datetime
 from pathlib import Path
 
-from pydantic import BaseModel, ConfigDict
+from pydantic import BaseModel, ConfigDict, Field
 
 from ai.gemini_client import (
     GeminiAssessmentPayload,
@@ -50,7 +50,157 @@ class EvidenceCombinationOutcome(BaseModel):
 
     has_model_conflict: bool
     human_review_required: bool
+    human_review_reasons: list[str] = Field(default_factory=list)
     evidence_summary: str
+
+
+_STRUCTURAL_ANCHOR_TERMS: tuple[str, ...] = (
+    "roof",
+    "shingle",
+    "wall",
+    "slab",
+    "foundation",
+    "framing",
+    "frame",
+    "facade",
+    "truss",
+    "rafter",
+    "pillar",
+    "column",
+    "porch",
+    "gable",
+    "storey",
+    "story",
+    "shed",
+    "warehouse",
+    "house",
+    "building",
+    "decking",
+)
+
+_DEBRIS_TERMS: tuple[str, ...] = (
+    "debris",
+    "rubble",
+    "wreckage",
+    "flotsam",
+    "driftwood",
+    "scrap",
+    "pile",
+    "scatter",
+    "disaggregation",
+    "disaggregated",
+)
+
+_AMBIGUOUS_DEBRIS_PHRASES: tuple[str, ...] = (
+    "difficult to determine",
+    "hard to determine",
+    "hard to distinguish",
+    "cannot determine",
+    "cannot distinguish",
+    "cannot confirm",
+    "cannot verify",
+    "cannot establish",
+    "indistinguishable",
+    "severe structural disaggregation",
+    "disaggregated",
+    "obscures precise ground features",
+    "obscures building footprint",
+    "obscure building footprint",
+    "obscured building footprint",
+    "shoreline wreckage",
+    "shoreline debris",
+    "coastal wreckage",
+    "flotsam",
+    "driftwood",
+    "loose debris",
+    "may not be building",
+    "cannot tell whether",
+)
+
+_COUNT_UNCERTAINTY_PHRASES: tuple[str, ...] = (
+    "difficult to determine",
+    "cannot determine",
+    "cannot count",
+    "disaggregation",
+    "obscures precise ground features",
+    "obscures building footprint",
+    "indistinguishable",
+    "count cannot be",
+    "unable to count",
+)
+
+_SEVERE_OCCLUSION_PHRASES: tuple[str, ...] = (
+    "heavily occluded",
+    "completely obscured",
+    "dense canopy",
+    "cannot verify",
+    "unidentifiable",
+    "cannot confirm ground features",
+    "visibility prevents",
+)
+
+
+def _evaluate_semantic_review_triggers(
+    gemini_payload: GeminiAssessmentPayload,
+) -> list[str]:
+    """Return programmatic human-review trigger reasons regardless of model confidence."""
+    reasons: list[str] = []
+    bldg = gemini_payload.building_damage
+    road = gemini_payload.road_damage
+    limitations_lower = gemini_payload.overall_limitations.lower()
+
+    if bldg.observed:
+        bldg_text = " ".join(
+            [*bldg.indicators, bldg.explanation, bldg.uncertainty_notes]
+        ).lower()
+        context_text = f"{bldg.explanation} {bldg.uncertainty_notes} {gemini_payload.overall_limitations}".lower()
+        has_debris = any(term in bldg_text for term in _DEBRIS_TERMS)
+        has_structure = any(term in bldg_text for term in _STRUCTURAL_ANCHOR_TERMS)
+        if has_debris and not has_structure:
+            reasons.append(
+                "Building damage inferred from debris or rubble without clear identifiable "
+                "structural features (roof, wall, slab, or framing)."
+            )
+        if any(phrase in context_text for phrase in _AMBIGUOUS_DEBRIS_PHRASES):
+            reasons.append(
+                "Ambiguous rubble, structural disaggregation, or obscured footprints prevent "
+                "confident building identification."
+            )
+
+    if not bldg.observed and (bldg.affected_count_estimate or 0) > 0:
+        reasons.append(
+            "Non-zero affected building count reported while building damage is not observed."
+        )
+    elif bldg.observed and (bldg.affected_count_estimate or 0) > 0:
+        count_context = f"{bldg.uncertainty_notes} {gemini_payload.overall_limitations}".lower()
+        if any(phrase in count_context for phrase in _COUNT_UNCERTAINTY_PHRASES):
+            reasons.append(
+                "Affected building count estimate lacks identifiable structural confirmation "
+                "due to debris or disaggregation uncertainty."
+            )
+
+    for domain_label, obs in (("Building", bldg), ("Road", road)):
+        if obs.observed and obs.severity in {
+            DamageSeverityLevel.MAJOR,
+            DamageSeverityLevel.DESTROYED,
+        }:
+            if not obs.indicators or len(obs.explanation.strip()) < 15:
+                reasons.append(
+                    f"{domain_label} damage rated '{obs.severity.value}' without sufficient "
+                    "supporting indicators or explanation."
+                )
+
+    if bldg.observed or road.observed:
+        occlusion_context = (
+            f"{bldg.uncertainty_notes} {road.uncertainty_notes} {limitations_lower}".lower()
+        )
+        if any(phrase in occlusion_context for phrase in _SEVERE_OCCLUSION_PHRASES):
+            reasons.append(
+                "Visual limitations indicate scene occlusion or unidentifiable features "
+                "conflicting with reported damage observation."
+            )
+
+    return reasons
 
 
 class PipelineRunResult(BaseModel):
@@ -86,25 +236,42 @@ def combine_gemini_and_roboflow(
       model findings always flag `human_review_required = True`.
     """
     notes: list[str] = []
+    review_reasons: list[str] = []
     has_conflict = False
     review_required = False
 
     if quality.status == QualityStatus.UNCERTAIN:
         review_required = True
-        notes.append("Image quality is 'uncertain'; assessment is provisional and requires human review.")
+        msg = "Image quality is 'uncertain'; assessment is provisional and requires human review."
+        notes.append(msg)
+        review_reasons.append(msg)
 
     bldg = gemini_payload.building_damage
     road = gemini_payload.road_damage
 
     if bldg.observation_status == "uncertain":
         review_required = True
-        notes.append("Gemini marked building damage observation as 'uncertain'.")
+        msg = "Gemini marked building damage observation as 'uncertain'."
+        notes.append(msg)
+        review_reasons.append(msg)
     if road.observation_status == "uncertain":
         review_required = True
-        notes.append("Gemini marked road damage observation as 'uncertain'.")
+        msg = "Gemini marked road damage observation as 'uncertain'."
+        notes.append(msg)
+        review_reasons.append(msg)
     if gemini_payload.human_review_recommended:
         review_required = True
-        notes.append("Gemini recommended human review.")
+        msg = "Gemini recommended human review."
+        notes.append(msg)
+        review_reasons.append(msg)
+
+    semantic_triggers = _evaluate_semantic_review_triggers(gemini_payload)
+    if semantic_triggers:
+        review_required = True
+        for trig in semantic_triggers:
+            if trig not in review_reasons:
+                review_reasons.append(trig)
+            notes.append(f"Review trigger: {trig}")
 
     detections: list[BoundingBoxDetection] = roboflow_result.detections
     rf_bldg = [d for d in detections if d.domain == DamageDomain.BUILDING]
@@ -122,17 +289,21 @@ def combine_gemini_and_roboflow(
         if rf_bldg and not bldg.observed:
             has_conflict = True
             review_required = True
-            notes.append(
+            msg = (
                 f"Conflict: Roboflow detected {len(rf_bldg)} building box(es) while "
                 f"Gemini reported building observation_status='{bldg.observation_status}'."
             )
+            notes.append(msg)
+            review_reasons.append(msg)
         if rf_road and not road.observed:
             has_conflict = True
             review_required = True
-            notes.append(
+            msg = (
                 f"Conflict: Roboflow detected {len(rf_road)} road box(es) while "
                 f"Gemini reported road observation_status='{road.observation_status}'."
             )
+            notes.append(msg)
+            review_reasons.append(msg)
         if bldg.observed and not rf_bldg:
             notes.append(
                 "Gemini observed building damage with no matching Roboflow building detections; "
@@ -150,6 +321,7 @@ def combine_gemini_and_roboflow(
     return EvidenceCombinationOutcome(
         has_model_conflict=has_conflict,
         human_review_required=review_required,
+        human_review_reasons=review_reasons,
         evidence_summary=" ".join(notes),
     )
 
@@ -244,6 +416,7 @@ def assess_media(
             model_name=cfg.gemini_model or None,
             assessment_status="failed",
             human_review_required=True,
+            human_review_reasons=[f"Gemini assessment failed: {exc}"],
             evidence_summary="Gemini assessment failed; no damage findings fabricated.",
             error_message=str(exc),
         )
@@ -280,6 +453,7 @@ def assess_media(
         model_name=cfg.gemini_model or None,
         assessment_status="completed",
         human_review_required=combined.human_review_required,
+        human_review_reasons=combined.human_review_reasons,
         has_model_conflict=combined.has_model_conflict,
         limitations=gemini_payload.overall_limitations,
         evidence_summary=combined.evidence_summary,
@@ -304,14 +478,14 @@ def assess_media(
             scoring_skipped_reason="Scoring disabled by caller (run_scoring=False).",
         )
 
-    if quality.status != QualityStatus.ANALYSABLE or not has_evaluable_domain:
+    if quality.status != QualityStatus.ANALYSABLE or not has_evaluable_domain or assessment.human_review_required:
         return PipelineRunResult(
             media=media,
             quality=quality,
             assessment=assessment,
             roboflow_result=rf_result,
             scoring_skipped_reason=(
-                "Provisional/uncertain observation requires human review before location scoring."
+                "Provisional/uncertain assessment requires human review before automated location scoring."
             ),
         )
 

@@ -133,6 +133,14 @@ def render_location_detail_page(
     r2.metric("Pending Review Items", row.pending_review_count)
     r3.metric("Failed AI Assessments", row.failed_assessment_count)
 
+    if row.pending_review_count > 0:
+        st.warning(
+            "**Provisional AI Findings — Human Verification Pending:** "
+            f"{row.pending_review_count} assessment(s) require review and are excluded from automated "
+            "location severity and relief-priority scoring until verified or overridden in the "
+            "**Human Verification Centre**."
+        )
+
     # 3. Separated Physical Damage Severity vs Prototype Relief Priority
     st.subheader("Damage Severity vs. Relief Priority")
     sev_col, pri_col = st.columns(2)
@@ -229,8 +237,13 @@ def render_location_detail_page(
             issue_names = ", ".join(i.value for i in ass.quality.issues) or "none"
             st.caption(
                 f"Quality issues: {issue_names} | Status: `{ass.assessment_status}` | "
-                f"Human review required: `{ass.human_review_required}`"
+                f"Human review required: `{ass.human_review_required}` | "
+                f"Verification state: `{ver.status.value if ver is not None else ('pending_review' if ass.human_review_required else 'ai_unverified')}`"
             )
+            if ass.human_review_reasons:
+                st.warning(
+                    "Review triggers: " + " | ".join(ass.human_review_reasons)
+                )
 
             if ass.quality.status == QualityStatus.UNUSABLE:
                 st.error(

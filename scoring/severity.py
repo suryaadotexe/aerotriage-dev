@@ -186,6 +186,18 @@ def prepare_location_evidence(
             )
             continue
 
+        # 4. Provisional assessments awaiting human verification must not drive automatic severity/priority
+        is_human_verified = ver is not None and ver.status in {
+            VerificationStatus.APPROVED,
+            VerificationStatus.OVERRIDDEN,
+        }
+        if assessment.human_review_required and not is_human_verified:
+            excluded.append(
+                f"{assessment.media_id}: pending human verification — provisional AI findings "
+                "excluded from automated severity and priority scoring until reviewed"
+            )
+            continue
+
         # 4. Analysable evidence (apply human overrides if OVERRIDDEN while preserving stored AI output)
         analysable_count += 1
 

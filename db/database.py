@@ -137,6 +137,7 @@ CREATE TABLE IF NOT EXISTS image_assessments (
     ),
     assessment_skipped_reason TEXT,
     human_review_required INTEGER NOT NULL CHECK (human_review_required IN (0, 1)),
+    human_review_reasons_json TEXT NOT NULL DEFAULT '[]',
     has_model_conflict INTEGER NOT NULL DEFAULT 0 CHECK (has_model_conflict IN (0, 1)),
     limitations TEXT NOT NULL DEFAULT '',
     evidence_summary TEXT NOT NULL DEFAULT '',
@@ -357,6 +358,7 @@ def _ensure_additive_columns(conn: sqlite3.Connection) -> None:
         ),
         "image_assessments": (
             ("assessment_status", "TEXT NOT NULL DEFAULT 'completed'"),
+            ("human_review_reasons_json", "TEXT NOT NULL DEFAULT '[]'"),
             ("has_model_conflict", "INTEGER NOT NULL DEFAULT 0"),
             ("limitations", "TEXT NOT NULL DEFAULT ''"),
             ("evidence_summary", "TEXT NOT NULL DEFAULT ''"),
@@ -878,9 +880,9 @@ def save_image_assessment(
             INSERT INTO image_assessments (
                 assessment_id, media_id, location_code, quality_id, model_name,
                 assessment_status, assessment_skipped_reason, human_review_required,
-                has_model_conflict, limitations, evidence_summary, error_message,
-                origin, created_at
-            ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+                human_review_reasons_json, has_model_conflict, limitations,
+                evidence_summary, error_message, origin, created_at
+            ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
             """,
             (
                 validated.assessment_id,
@@ -891,6 +893,7 @@ def save_image_assessment(
                 validated.assessment_status,
                 validated.assessment_skipped_reason,
                 int(validated.human_review_required),
+                json.dumps(validated.human_review_reasons),
                 int(validated.has_model_conflict),
                 validated.limitations,
                 validated.evidence_summary,
@@ -1073,6 +1076,11 @@ def _hydrate_image_assessment(
         ),
         assessment_skipped_reason=row["assessment_skipped_reason"],
         human_review_required=bool(row["human_review_required"]),
+        human_review_reasons=(
+            json.loads(row["human_review_reasons_json"])
+            if "human_review_reasons_json" in rkeys and row["human_review_reasons_json"]
+            else []
+        ),
         has_model_conflict=(
             bool(row["has_model_conflict"]) if "has_model_conflict" in rkeys else False
         ),

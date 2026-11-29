@@ -10,7 +10,7 @@ from io import BytesIO
 from pathlib import Path
 from typing import Literal
 
-from PIL import Image, UnidentifiedImageError
+from PIL import Image, JpegImagePlugin, UnidentifiedImageError
 from pydantic import BaseModel, ConfigDict
 
 from config import AppConfig, IngestionConfig, load_config
@@ -123,6 +123,9 @@ def _decode_and_validate_image_bytes(
     try:
         with Image.open(BytesIO(raw_bytes)) as probe:
             detected_format = (probe.format or "").upper()
+            # DJI UAV cameras and modern cameras often embed an MPF preview inside a JPEG stream (Pillow format 'MPO').
+            if detected_format == "MPO" and isinstance(probe, JpegImagePlugin.JpegImageFile):
+                detected_format = "JPEG"
             probe.verify()
         with Image.open(BytesIO(raw_bytes)) as img:
             img.load()

@@ -125,6 +125,19 @@ def test_successful_structured_responses_and_model_config(tmp_path: Path) -> Non
     assert res2.road_damage.observed is True
     assert res2.road_damage.severity == DamageSeverityLevel.MAJOR
 
+    # 3. JPEG-backed MPO container (e.g., DJI UAV JPEG) maps cleanly to image/jpeg
+    mpo_path = tmp_path / "uav_capture.jpg"
+    mpo_buf = BytesIO()
+    p_img = Image.new("RGB", (600, 600), color=(90, 120, 110))
+    t_img = Image.new("RGB", (160, 120), color=(70, 90, 80))
+    p_img.save(mpo_buf, format="MPO", save_all=True, append_images=[t_img])
+    mpo_path.write_bytes(mpo_buf.getvalue())
+    sdk_mpo = _FakeSDKClient(lambda _kw: SimpleNamespace(text=json.dumps(_valid_payload_dict())))
+    res_mpo = GeminiClient(cfg, sdk_client=sdk_mpo).assess_image(mpo_path)
+    assert res_mpo.building_damage.observed is True
+    sent_part = sdk_mpo.models.calls[0]["contents"][0]
+    assert sent_part.inline_data.mime_type == "image/jpeg"
+
 
 @pytest.mark.parametrize(
     "bad_text",

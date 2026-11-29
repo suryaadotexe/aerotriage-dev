@@ -23,6 +23,10 @@ env/
 *.sqlite3
 data/uploads/*
 !data/uploads/.gitkeep
+data/real_test/images/
+data/real_test/masks/
+data/real_test/RescueNet-classification-test.csv
+data/real_test/RescueNet-Segmentation-Dataset-Note.txt
 
 # Testing & tooling caches
 .pytest_cache/
