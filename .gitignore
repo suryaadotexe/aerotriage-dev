@@ -23,6 +23,7 @@ env/
 *.sqlite3
 data/uploads/*
 !data/uploads/.gitkeep
+data/demo/
 data/real_test/images/
 data/real_test/masks/
 data/real_test/RescueNet-classification-test.csv
