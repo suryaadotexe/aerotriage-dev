@@ -24,21 +24,25 @@ from ui.services import (
 
 def _render_metrics_block(title: str, metrics: ProvenanceMetrics) -> None:
     st.subheader(title)
-    c1, c2, c3, c4 = st.columns(4)
-    c1.metric("Assessed Locations", metrics.total_locations)
-    c2.metric("Uploaded Media Assets", metrics.total_media)
-    c3.metric("Locations Needing Review", metrics.locations_requiring_review)
-    c4.metric(
-        "High / Critical Priority (Prototype)",
-        metrics.high_or_critical_priority_locations,
-    )
 
-    q1, q2, q3, q4, q5 = st.columns(5)
-    q1.metric("Analysable Images", metrics.analysable_images)
-    q2.metric("Uncertain Images", metrics.uncertain_images)
-    q3.metric("Unusable Images", metrics.unusable_images)
-    q4.metric("Major Building Damage Locs", metrics.major_building_locations)
-    q5.metric("Major Road Damage Locs", metrics.major_road_locations)
+    # Group into balanced 3-column tiers so labels never crush into 5-col slivers near 900px.
+    s1, s2, s3 = st.columns(3)
+    s1.metric("Assessed Locations", metrics.total_locations)
+    s2.metric("Media Assets", metrics.total_media)
+    s3.metric("Needs Review", metrics.locations_requiring_review)
+
+    q1, q2, q3 = st.columns(3)
+    q1.metric("Analysable", metrics.analysable_images)
+    q2.metric("Uncertain", metrics.uncertain_images)
+    q3.metric("Unusable", metrics.unusable_images)
+
+    d1, d2, d3 = st.columns(3)
+    d1.metric("Major Buildings", metrics.major_building_locations)
+    d2.metric("Major Roads", metrics.major_road_locations)
+    d3.metric("High / Critical", metrics.high_or_critical_priority_locations)
+    st.caption(
+        "Major damage counts locations with severity >= 75/100; High / Critical reflects prototype heuristic priority >= 50/100 (unvalidated)."
+    )
 
 
 def render_dashboard_page(
@@ -106,23 +110,14 @@ def render_dashboard_page(
         pri = row.report.relief_priority
 
         with st.container(border=True):
-            top_left, top_right = st.columns([3, 1])
-            with top_left:
-                st.markdown(
-                    f"**{loc.area_name}** (`{loc.location_code}`) — District: {loc.district}  \n"
-                    + render_provenance_badge(loc.origin),
-                    unsafe_allow_html=True,
-                )
-            with top_right:
-                if st.button(
-                    "Open Report",
-                    key=f"dash_open_{loc.location_code}",
-                    width="stretch",
-                ):
-                    navigate_to("Damage Reports", location_code=loc.location_code)
-                    st.rerun()
+            st.markdown(
+                f"**{loc.area_name}** (`{loc.location_code}`) — District: {loc.district}  \n"
+                + render_provenance_badge(loc.origin),
+                unsafe_allow_html=True,
+            )
 
-            b_col, r_col, p_col, rev_col = st.columns(4)
+            # Use 2x2 paired blocks so badges never wrap mid-word or clip near 900px.
+            b_col, r_col = st.columns(2)
             with b_col:
                 st.markdown(
                     "**Building Severity**  \n"
@@ -135,6 +130,8 @@ def render_dashboard_page(
                     + render_severity_badge(score=sev.road_severity_score),
                     unsafe_allow_html=True,
                 )
+
+            p_col, rev_col = st.columns(2)
             with p_col:
                 st.markdown(
                     "**Relief Priority (Heuristic)**  \n"
@@ -152,3 +149,10 @@ def render_dashboard_page(
                     f"{row.total_media_count} media | {row.human_review_status} "
                     f"(pending: {row.pending_review_count}){provisional_tag}"
                 )
+
+            if st.button(
+                "Open Report",
+                key=f"dash_open_{loc.location_code}",
+            ):
+                navigate_to("Damage Reports", location_code=loc.location_code)
+                st.rerun()

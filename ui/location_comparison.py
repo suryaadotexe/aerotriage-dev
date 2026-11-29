@@ -28,26 +28,26 @@ def _build_comparison_dataframe(rows: list[LocationSummaryRow]) -> pd.DataFrame:
         pri = row.report.relief_priority
         records.append(
             {
-                "Area Name": loc.area_name,
                 "Area Code": loc.location_code,
-                "District": loc.district,
-                "Data Provenance": (
-                    "SIMULATED DEMO" if loc.origin == DataOrigin.SIMULATED else "UPLOADED"
+                "Provenance": (
+                    "SIMULATED" if loc.origin == DataOrigin.SIMULATED else "UPLOADED"
                 ),
-                "Total Media": row.total_media_count,
-                "Analysable": sev.analysable_image_count,
-                "Uncertain": sev.uncertain_image_count,
-                "Unusable": sev.unusable_image_count,
-                "Building Severity": _format_score(sev.building_severity_score),
-                "Road Severity": _format_score(sev.road_severity_score),
-                "Combined Severity": _format_score(sev.combined_damage_severity),
-                "Prototype Priority Score": (
+                "Severity": _format_score(sev.combined_damage_severity),
+                "Priority Tier": pri.priority_tier.value.replace("_", " ").title(),
+                "Review": row.human_review_status,
+                "Priority Score": (
                     f"{pri.priority_score:.1f}/100"
                     if pri.priority_score is not None
                     else "Insufficient evidence"
                 ),
-                "Priority Tier": pri.priority_tier.value.replace("_", " ").title(),
-                "Human Review Status": row.human_review_status,
+                "Building Sev.": _format_score(sev.building_severity_score),
+                "Road Sev.": _format_score(sev.road_severity_score),
+                "Media": row.total_media_count,
+                "Analysable": sev.analysable_image_count,
+                "Uncertain": sev.uncertain_image_count,
+                "Unusable": sev.unusable_image_count,
+                "Area Name": loc.area_name,
+                "District": loc.district,
                 "_sort_priority": (
                     pri.priority_score if pri.priority_score is not None else -1.0
                 ),
@@ -83,7 +83,7 @@ def render_location_comparison_page(
 
     if any(r.location.origin == DataOrigin.SIMULATED for r in summaries):
         render_simulated_data_warning(
-            "Simulated locations are clearly tagged 'SIMULATED DEMO' in the Provenance column."
+            "Simulated locations are clearly tagged 'SIMULATED' in the Provenance column."
         )
 
     f1, f2 = st.columns(2)
@@ -127,7 +127,21 @@ def render_location_comparison_page(
     display_df = df.drop(columns=["_sort_priority", "_sort_severity"]).reset_index(
         drop=True
     )
-    st.dataframe(display_df, width="stretch", hide_index=True)
+    st.dataframe(
+        display_df,
+        width="stretch",
+        hide_index=True,
+        column_config={
+            "Area Code": st.column_config.TextColumn("Area Code", width="small"),
+            "Provenance": st.column_config.TextColumn("Provenance", width="small"),
+            "Severity": st.column_config.TextColumn("Combined Sev.", width="small"),
+            "Priority Tier": st.column_config.TextColumn("Priority Tier", width="small"),
+            "Review": st.column_config.TextColumn("Review", width="small"),
+            "Priority Score": st.column_config.TextColumn("Priority Score", width="small"),
+            "Building Sev.": st.column_config.TextColumn("Building Sev.", width="small"),
+            "Road Sev.": st.column_config.TextColumn("Road Sev.", width="small"),
+        },
+    )
 
     st.divider()
     st.subheader("Open Detailed Location Report")

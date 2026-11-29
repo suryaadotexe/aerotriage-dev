@@ -76,26 +76,24 @@ def render_map_page(
             key="map_select_location",
         )
         chosen_pt = loc_map[chosen_lbl]
-        c1, c2 = st.columns([1, 2])
-        with c1:
-            if st.button(
-                "Open Detailed Report",
-                type="primary",
-                key="map_open_report_btn",
-            ):
-                navigate_to("Damage Reports", location_code=chosen_pt.location_code)
-                st.rerun()
-        with c2:
-            if chosen_pt.street_view.available and chosen_pt.street_view.url:
-                st.link_button(
-                    "Open External Street-Level View (Google Maps)",
-                    url=chosen_pt.street_view.url,
-                )
-                st.caption(chosen_pt.street_view.disclaimer)
-            else:
-                st.caption(
-                    f"Street-level view unavailable: {chosen_pt.street_view.unavailable_reason}"
-                )
+        if st.button(
+            "Open Detailed Report",
+            type="primary",
+            key="map_open_report_btn",
+        ):
+            navigate_to("Damage Reports", location_code=chosen_pt.location_code)
+            st.rerun()
+
+        if chosen_pt.street_view.available and chosen_pt.street_view.url:
+            st.link_button(
+                "Open External Street-Level View (Google Maps)",
+                url=chosen_pt.street_view.url,
+            )
+            st.caption(chosen_pt.street_view.disclaimer)
+        else:
+            st.caption(
+                f"Street-level view unavailable: {chosen_pt.street_view.unavailable_reason}"
+            )
 
     if dataset.excluded_locations:
         st.divider()

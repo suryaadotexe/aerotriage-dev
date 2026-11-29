@@ -29,27 +29,18 @@ def _render_score_explanation(expl: ScoreExplanation | None, title: str) -> None
         return
     with st.expander(f"{title} — Explainable Breakdown"):
         st.markdown(f"**Summary:** {expl.plain_language_explanation}")
-        c1, c2, c3 = st.columns(3)
-        with c1:
-            st.markdown("**Component Values**")
-            st.json(expl.component_values)
-        with c2:
-            st.markdown("**Normalised Weights**")
-            st.json(expl.component_weights)
-        with c3:
-            st.markdown("**Weighted Contributions**")
-            st.json(expl.weighted_contributions)
-
-        e1, e2, e3 = st.columns(3)
-        with e1:
-            st.markdown("**Evidence Counts**")
-            st.json(expl.evidence_counts)
-        with e2:
-            st.markdown("**Quality Counts**")
-            st.json(expl.quality_counts)
-        with e3:
-            st.markdown("**Human Review Counts**")
-            st.json(expl.human_review_counts)
+        st.markdown("**Component Values**")
+        st.json(expl.component_values)
+        st.markdown("**Normalised Weights**")
+        st.json(expl.component_weights)
+        st.markdown("**Weighted Contributions**")
+        st.json(expl.weighted_contributions)
+        st.markdown("**Evidence Counts**")
+        st.json(expl.evidence_counts)
+        st.markdown("**Quality Counts**")
+        st.json(expl.quality_counts)
+        st.markdown("**Human Review Counts**")
+        st.json(expl.human_review_counts)
 
         if expl.missing_or_excluded_evidence:
             st.markdown("**Missing or Excluded Evidence**")
@@ -118,20 +109,22 @@ def render_location_detail_page(
             m2.markdown("**Coordinates:** Not available")
             m3.markdown("**Coordinate Provenance:** Never inferred from area name")
 
-    # 2. Evidence Summary
+    # 2. Evidence Summary — grouped 3+3+full-width+2 to prevent 900px clipping
     st.subheader("Evidence & Review Summary")
-    e1, e2, e3, e4, e5, e6 = st.columns(6)
-    e1.metric("Images", row.image_count)
-    e2.metric("Videos", row.video_count)
-    e3.metric("Video Frames", row.video_frame_count)
-    e4.metric("Analysable", sev.analysable_image_count)
-    e5.metric("Uncertain", sev.uncertain_image_count)
-    e6.metric("Unusable", sev.unusable_image_count)
+    m1_col, m2_col, m3_col = st.columns(3)
+    m1_col.metric("Images", row.image_count)
+    m2_col.metric("Videos", row.video_count)
+    m3_col.metric("Video Frames", row.video_frame_count)
 
-    r1, r2, r3 = st.columns(3)
-    r1.metric("Human Review Status", row.human_review_status)
-    r2.metric("Pending Review Items", row.pending_review_count)
-    r3.metric("Failed AI Assessments", row.failed_assessment_count)
+    q1_col, q2_col, q3_col = st.columns(3)
+    q1_col.metric("Analysable", sev.analysable_image_count)
+    q2_col.metric("Uncertain", sev.uncertain_image_count)
+    q3_col.metric("Unusable", sev.unusable_image_count)
+
+    st.metric("Human Review Status", row.human_review_status)
+    r1_col, r2_col = st.columns(2)
+    r1_col.metric("Pending Review Items", row.pending_review_count)
+    r2_col.metric("Failed AI Assessments", row.failed_assessment_count)
 
     if row.pending_review_count > 0:
         st.warning(
@@ -258,11 +251,6 @@ def render_location_detail_page(
                 shown = render_safe_media_image(
                     media, ass.quality.preserved_original_path, caption=fname
                 )
-                render_original_download_button(
-                    media,
-                    ass.quality.preserved_original_path,
-                    key=f"dl_orig_{ass.assessment_id}_{idx}",
-                )
                 if ass.detections:
                     overlay = render_detections_overlay(
                         ass.quality.preserved_original_path, ass.detections
@@ -336,3 +324,9 @@ def render_location_detail_page(
                         f"Road override: `{ver.road_severity_override.value if ver.road_severity_override else 'none'}`  \n"
                         f"Notes: {ver.notes or '—'}"
                     )
+
+            render_original_download_button(
+                media,
+                ass.quality.preserved_original_path,
+                key=f"dl_orig_{ass.assessment_id}_{idx}",
+            )
