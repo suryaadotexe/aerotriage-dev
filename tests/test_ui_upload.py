@@ -220,3 +220,52 @@ def test_upload_batch_images_unusable_invalid_and_missing_credentials(
     assert no_cred_statuses[0].status_label == "Assessment failed"
     assert no_cred_statuses[0].is_error is True
     assert len(list_media_for_location("ODI-UPL-BATCH", db_file)) >= 3
+
+    # Unusable image (dark_unusable.png) must NOT have duplicate skipped_unusable assessments
+    unusable_media = [
+        m for m in list_media_for_location("ODI-UPL-BATCH", db_file)
+        if m.original_filename == "dark_unusable.png"
+    ]
+    assert len(unusable_media) == 1
+    unusable_asses = [
+        a for a in list_assessments_for_location("ODI-UPL-BATCH", db_file)
+        if a.media_id == unusable_media[0].media_id
+    ]
+    assert len(unusable_asses) == 1
+
+
+def test_upload_page_interactive_gps_checkbox_enables_inputs(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    db_file = tmp_path / "ui_gps.db"
+    monkeypatch.setenv("AEROTRIAGE_ENV_FILE", str(tmp_path / "missing.env"))
+    monkeypatch.setenv("AEROTRIAGE_DB_PATH", str(db_file))
+    monkeypatch.setenv("AEROTRIAGE_UPLOADS_DIR", str(tmp_path / "uploads"))
+    monkeypatch.setenv("GEMINI_API_KEY", "")
+    monkeypatch.setenv("GEMINI_MODEL", "")
+    init_database(db_file)
+
+    at = AppTest.from_file(APP_PATH, default_timeout=15)
+    at.run()
+    at.sidebar.radio(key="active_page").set_value("Feed Images for a Report").run()
+    assert not at.exception
+
+    gps_checkbox = at.checkbox(key="upload_include_coords")
+    assert gps_checkbox.value is False
+    gps_checkbox.set_value(True).run()
+
+    at.text_input[0].set_value("ODI-UPL-GPS-01")
+    at.text_input[1].set_value("Chilika Ward 2")
+    at.text_input[2].set_value("Puri")
+    at.number_input[0].set_value(19.725)
+    at.number_input[1].set_value(85.315)
+    at.button[0].click().run()
+    assert not at.exception
+    assert any("Created uploaded location" in s.value for s in at.success)
+
+    saved = [l for l in list_locations(db_file) if l.location_code == "ODI-UPL-GPS-01"]
+    assert len(saved) == 1
+    assert saved[0].coordinates is not None
+    assert saved[0].coordinates.source == "user_supplied"
+    assert saved[0].coordinates.latitude == pytest.approx(19.725)
+    assert saved[0].coordinates.longitude == pytest.approx(85.315)

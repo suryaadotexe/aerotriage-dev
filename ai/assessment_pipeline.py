@@ -19,6 +19,7 @@ from db.database import (
     RecordNotFoundError,
     get_latest_quality_assessment,
     get_media_record,
+    list_assessments_for_location,
     save_human_verification,
     save_image_assessment,
     save_quality_assessment,
@@ -386,8 +387,19 @@ def assess_media(
 
     # 3. Unusable quality gate: never send to AI, never fabricate zero damage
     if quality.status == QualityStatus.UNUSABLE:
-        placeholder = create_unusable_assessment_placeholder(media, quality)
-        save_image_assessment(placeholder, target_db, origin=media.origin, config=cfg)
+        existing_placeholders = [
+            item
+            for item in list_assessments_for_location(
+                media.location_code, target_db, config=cfg
+            )
+            if item.media_id == media.media_id
+            and item.assessment_status == "skipped_unusable"
+        ]
+        if existing_placeholders:
+            placeholder = existing_placeholders[-1]
+        else:
+            placeholder = create_unusable_assessment_placeholder(media, quality)
+            save_image_assessment(placeholder, target_db, origin=media.origin, config=cfg)
         return PipelineRunResult(
             media=media,
             quality=quality,

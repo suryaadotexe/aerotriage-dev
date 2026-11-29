@@ -87,6 +87,20 @@ def inject_custom_css() -> None:
         [data-testid="stSidebar"] span {
             color: #E2E8F0;
         }
+        [data-testid="stSidebar"] button {
+            background-color: #1E293B;
+            color: #F8FAFC;
+            border: 1px solid #475569;
+        }
+        [data-testid="stSidebar"] button:hover {
+            background-color: #334155;
+            border-color: #94A3B8;
+        }
+        [data-testid="stSidebar"] [data-testid="stAlert"] p,
+        [data-testid="stSidebar"] [data-testid="stAlert"] span,
+        [data-testid="stSidebar"] [data-testid="stAlert"] code {
+            color: #14532D;
+        }
         .aero-card {
             background-color: #FFFFFF;
             border: 1px solid #E2E8F0;
@@ -98,11 +112,11 @@ def inject_custom_css() -> None:
         .aero-badge {
             display: inline-block;
             padding: 0.18rem 0.55rem;
-            border-radius: 999px;
+            border-radius: 8px;
             font-size: 0.78rem;
             font-weight: 600;
-            line-height: 1.3;
-            margin-right: 0.35rem;
+            line-height: 1.4;
+            margin: 0.15rem 0.35rem 0.2rem 0;
         }
         .aero-sim-banner {
             background-color: #FFFBEB;

@@ -89,16 +89,20 @@ def render_upload_page(*, config: AppConfig, db_path: Path) -> None:
                 "and it will appear in the non-map location list without fabricated map markers."
             )
     else:
+        include_coords = st.checkbox(
+            "Provide verified / user-supplied GPS coordinates (optional)",
+            value=False,
+            key="upload_include_coords",
+        )
+        st.caption(
+            "Coordinates must be supplied by the operator or verified EXIF — never guessed or inferred from area name."
+        )
         with st.form("create_uploaded_location_form"):
             c1, c2, c3 = st.columns(3)
             new_code = c1.text_input("Location Code *", placeholder="e.g. ODI-PURI-WARD-01")
             new_area = c2.text_input("Affected Area Name *", placeholder="e.g. Puri Ward 4 Cluster")
             new_district = c3.text_input("District *", placeholder="e.g. Puri")
 
-            include_coords = st.checkbox(
-                "Provide verified / user-supplied GPS coordinates (optional)",
-                value=False,
-            )
             lat_col, lon_col = st.columns(2)
             lat_val = lat_col.number_input(
                 "Latitude (-90 to 90)",

@@ -18,6 +18,8 @@ Flood and agricultural/crop damage detection are explicitly excluded from this M
 ## Setup (Python 3.12 + `uv`)
 
 ```bash
+git clone <your-repo-url> aerotriage-odisha
+cd aerotriage-odisha
 uv python install 3.12
 uv sync --dev
 ```
@@ -28,12 +30,25 @@ Copy `.env.example` to `.env` and set your own credentials locally (never commit
 cp .env.example .env
 ```
 
-Required environment variables:
-- `GEMINI_API_KEY`
-- `GEMINI_MODEL` (configurable in `.env` for testing API-accessible models)
-- `ROBOFLOW_API_KEY` (optional)
-- `ROBOFLOW_MODEL_ID` (optional)
-- `ROBOFLOW_VERIFIED_CLASSES` (optional; explicit `label:building|road` mapping required before Roboflow detections are enabled)
+Windows PowerShell equivalent:
+
+```powershell
+Copy-Item .env.example .env
+```
+
+Environment variables:
+- `GEMINI_API_KEY`: Required for live multimodal assessment (get a free key in Google AI Studio; keep private in `.env`).
+- `GEMINI_MODEL`: Verified working default in `.env.example` is `gemini-3.5-flash` (configurable for other API-accessible Gemini models).
+- `ROBOFLOW_API_KEY` *(optional)*: Leave blank to keep Roboflow disabled and run safely in Gemini-only mode.
+- `ROBOFLOW_MODEL_ID` *(optional)*: Roboflow workspace/model ID.
+- `ROBOFLOW_VERIFIED_CLASSES` *(optional)*: Explicit `label:building|road` mapping required before Roboflow detections are enabled.
+- `AEROTRIAGE_DB_PATH` / `AEROTRIAGE_UPLOADS_DIR` / `AEROTRIAGE_FRAMES_DIR` *(optional)*: Override default local storage paths (`data/aerotriage.db` and `data/uploads`).
+
+Quick start from a clean clone:
+```bash
+uv run pytest -v                 # Run offline test suite
+uv run streamlit run app.py      # Auto-initialises SQLite DB and opens dashboard
+```
 
 ## Database Architecture (SQLite)
 
@@ -201,24 +216,24 @@ Implemented in the `ai/` package (`ai/prompts.py`, `ai/gemini_client.py`, `ai/ro
    cp .env.example .env
    ```
 3. **Configure `GEMINI_API_KEY` and an API-verified `GEMINI_MODEL`:**
-   Availability of a model name in the AI Studio playground does not automatically guarantee your API tier/account has access to that exact identifier. Official multimodal Gemini API model IDs documented at `https://ai.google.dev/gemini-api/docs/models` that support image inputs and structured JSON outputs via `google-genai` include:
-   - `gemini-3.8-flash` (fast general/agentic multimodal)
-   - `gemini-4-hydrogen` (general-purpose multimodal)
-   - `gemini-4-argon` / `gemini-4-carbon` / `gemini-4-neon` (higher-reasoning models)
-   - `gemini-3.5-flash-lite` (low-cost, high-volume)
+   Availability of a model name in the AI Studio playground does not automatically guarantee your API tier/account has access to that exact identifier or quota headroom.
+   - **Verified working default:** `gemini-3.5-flash` (pre-configured in `.env.example`; validated end-to-end across genuine aerial disaster scenes with structured JSON output).
+   - **Other candidate models:** Check current model IDs and rate limits at `https://ai.google.dev/gemini-api/docs/models` (for example `gemini-2.5-flash` or `gemini-3.5-flash-lite`; note that newer preview/high-demand IDs such as `gemini-3.8-flash` have experienced Free Tier `429`/`503` limits during validation).
    Set `GEMINI_MODEL` in `.env` to the model ID enabled on your API account (plus optional `GEMINI_TIMEOUT_SECONDS=30.0`, `GEMINI_MAX_RETRIES=2`, `GEMINI_RETRY_BACKOFF_SECONDS=1.0`).
 
 ### Optional Roboflow Setup & Capability Gate
 
 Roboflow (`inference-sdk`) is **optional** and **disabled by default**. It activates only when `ROBOFLOW_API_KEY`, `ROBOFLOW_MODEL_ID`, and an explicit `ROBOFLOW_VERIFIED_CLASSES` mapping (`class_label:building|road`) are configured in `.env`. Generic building or road object detectors are never assumed to identify cyclone damage, and unmapped labels are ignored.
 
-### Common API Errors & Troubleshooting
+### Common Errors & Troubleshooting
 
-- **`GeminiConfigurationError`:** `GEMINI_API_KEY` or `GEMINI_MODEL` is missing or still set to the `.env.example` placeholder.
-- **`GeminiAuthError` (HTTP 401/403):** Invalid or unauthorized API key (never retried). Verify your key in Google AI Studio.
-- **`GeminiUnsupportedModelError` (HTTP 404 / unsupported 400):** `GEMINI_MODEL` is not accessible via the API for your account/region (never retried). Check available model IDs in `ai.google.dev/gemini-api/docs/models`.
-- **`GeminiRateLimitError` (HTTP 429) / `GeminiTimeoutError`:** Retried automatically up to `GEMINI_MAX_RETRIES` with exponential backoff; if persistent, wait for quota reset or switch to a higher-quota model ID.
-- **`GeminiValidationError`:** Model returned empty, non-JSON, or schema-invalid output; persisted as `assessment_status="failed"` requiring human review rather than zero damage.
+- **Missing or placeholder `GEMINI_API_KEY` / `GEMINI_MODEL` (`GeminiConfigurationError` / HTTP 401–403):** Confirm `.env` exists locally (copied from `.env.example`) with a valid Google AI Studio key and `GEMINI_MODEL=gemini-3.5-flash`. Never hardcode secrets or commit `.env`. When unconfigured, quality checks and original file preservation still run while AI safely records `assessment_status="failed"` requiring human review (no zero-damage fabrication).
+- **Invalid or inaccessible model ID (`GeminiUnsupportedModelError` / HTTP 404 or 400):** `GEMINI_MODEL` is not enabled for your API key/tier (never retried). Verify active model IDs in `ai.google.dev/gemini-api/docs/models` or revert to `gemini-3.5-flash`.
+- **Quota exhaustion / rate limits (`GeminiRateLimitError` / HTTP 429 `RESOURCE_EXHAUSTED`):** Free Tier keys enforce strict requests-per-minute and requests-per-day limits (for instance 20 RPD on preview/flash quotas). Retried up to `GEMINI_MAX_RETRIES`; if quota stays exhausted, wait for quota reset or upgrade billing tier — affected uploads remain preserved and flagged as failed for retry/review rather than fabricated as undamaged.
+- **Request timeouts or transient server demand (`GeminiTimeoutError` / HTTP 503):** High-resolution aerial images may take several seconds to upload/infer; increase `GEMINI_TIMEOUT_SECONDS` (e.g., `60.0`) or `GEMINI_MAX_RETRIES` in `.env`, or try a lower-latency verified model such as `gemini-3.5-flash`.
+- **Roboflow shows `Disabled` in sidebar:** Expected unless `ROBOFLOW_API_KEY`, `ROBOFLOW_MODEL_ID`, and `ROBOFLOW_VERIFIED_CLASSES` are all configured. Gemini-only multimodal assessment works normally without Roboflow.
+- **Missing RescueNet images (`data/real_test/images/` empty after clone):** Genuine RescueNet test imagery (`CC BY-NC-ND 4.0`) is excluded by `.gitignore` so third-party dataset binaries are not committed to Git. Follow [data/real_test/ATTRIBUTION.md](data/real_test/ATTRIBUTION.md) and [docs/PILOT_DEMO.md](docs/PILOT_DEMO.md) to re-download `segmentation-testset.zip` and verify SHA-256 hashes against `data/real_test/manifest.json`.
+- **Offline map tiles or missing simulated preview images:** If OpenStreetMap tiles cannot load offline, Folium markers, severity legends, popups, and excluded-location lists remain functional (or set `AEROTRIAGE_MAP_TILE_URL` for a local/custom tile endpoint). Simulated locations (`ODI-SIM-*`) intentionally point to non-existent placeholder sample paths and render an informational notice rather than broken evidence.
 
 ### Single-Image Assessment Usage
 
@@ -295,20 +310,38 @@ Implemented in [app.py](app.py) and the `ui/` package (`ui/styles.py`, `ui/compo
 
 ### Launch Streamlit
 
+Using `uv` (cross-platform):
+
 ```bash
+uv run streamlit run app.py
+```
+
+Or using the local Windows virtual environment directly:
+
+```powershell
 .\.venv\Scripts\python.exe -m streamlit run app.py
 ```
 
+Theme styling uses `.streamlit/config.toml` (light palette) combined with custom badge/sidebar CSS in `ui/styles.py`. For a complete 5-minute pilot demonstration script and RescueNet / simulated data setup instructions, see [docs/PILOT_DEMO.md](docs/PILOT_DEMO.md).
+
 ### Demo, Offline & Known Limitations
 
-- **Demo Data:** Simulated Odisha records in `data/sample_odisha.py` use placeholder media paths; missing sample image files are explicitly disclosed rather than shown as broken evidence.
+- **Demo Data & Pilot Script:** Click **Seed Simulated Odisha Sample Data** in the sidebar to inspect 4 clearly tagged `SIMULATED` Odisha locations (`ODI-SIM-PURI-01`–`04`). Missing placeholder files are explicitly disclosed (`data/simulated_samples/...`), and simulated records stay isolated from uploaded records. See [docs/PILOT_DEMO.md](docs/PILOT_DEMO.md).
 - **Offline Map:** If external map tiles or Google Maps Street View links are unreachable offline, markers, popups, legend, and excluded-location summaries remain functional.
 - **AI & Scoring:** Model confidences are uncalibrated; default scoring weights and thresholds are unvalidated prototype heuristics, not official disaster-management formulas.
 
 ## Running Tests
 
+Run the full offline test suite (no external API keys or network calls required; opt-in `live_api` tests are deselected by default via `pyproject.toml`):
+
 ```bash
 uv run pytest -v
+```
+
+Or on Windows PowerShell via `.venv`:
+
+```powershell
+.\.venv\Scripts\python.exe -m pytest -v
 ```
 
 Run Step 3 processing tests:
